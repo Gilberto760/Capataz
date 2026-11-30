@@ -748,18 +748,46 @@ const Compras = {
       <div id="listaProdutos"></div>`;
     container.querySelector('#btnNovoProduto').addEventListener('click', () => this.abrirFormProduto(null));
     const listaEl = container.querySelector('#listaProdutos');
+
+    const renderCard = (r) => `
+      <div class="rec-title">${Utils.escapeHtml(r.nome)} ${r.categoria ? UI.badge(r.categoria, 'blue') : ''} ${r.unidade ? UI.badge(r.unidade, 'green') : ''} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
+      ${r.estoque_minimo ? `<div class="rec-row"><span>Estoque mínimo: ${Utils.fmtNum(r.estoque_minimo, 2)}</span></div>` : ''}`;
+
     const desenhar = (termo) => {
       const t = (termo || '').trim().toLowerCase();
       const regs = !t ? regsTodos : regsTodos.filter(r =>
         (r.nome || '').toLowerCase().includes(t) ||
         (r.categoria || '').toLowerCase().includes(t));
-      UI.renderList(listaEl, {
-        data: regs,
-        emptyText: t ? 'Nenhum produto encontrado para essa pesquisa.' : 'Nenhum produto cadastrado ainda.',
-        onCardClick: (r) => this.abrirFormProduto(r),
-        renderCard: (r) => `
-          <div class="rec-title">${Utils.escapeHtml(r.nome)} ${r.categoria ? UI.badge(r.categoria, 'blue') : ''} ${r.unidade ? UI.badge(r.unidade, 'green') : ''} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
-          ${r.estoque_minimo ? `<div class="rec-row"><span>Estoque mínimo: ${Utils.fmtNum(r.estoque_minimo, 2)}</span></div>` : ''}`
+
+      if (!regs.length) {
+        listaEl.innerHTML = `<div class="empty-state">${t ? 'Nenhum produto encontrado para essa pesquisa.' : 'Nenhum produto cadastrado ainda.'}</div>`;
+        return;
+      }
+
+      // Agrupa por categoria, na ordem conhecida (this.categoriasProduto) primeiro, depois
+      // qualquer categoria digitada à mão que não esteja na lista, e "Sem categoria" por último.
+      const porCategoria = {};
+      regs.forEach(r => {
+        const cat = r.categoria || 'Sem categoria';
+        (porCategoria[cat] = porCategoria[cat] || []).push(r);
+      });
+      const categoriasOrdenadas = [
+        ...this.categoriasProduto.filter(c => porCategoria[c]),
+        ...Object.keys(porCategoria).filter(c => c !== 'Sem categoria' && !this.categoriasProduto.includes(c)).sort(),
+        ...(porCategoria['Sem categoria'] ? ['Sem categoria'] : [])
+      ];
+
+      listaEl.innerHTML = categoriasOrdenadas.map(cat => `
+        <h3 class="section-title">${Utils.escapeHtml(cat)} (${porCategoria[cat].length})</h3>
+        <div class="rec-list" data-grupo-categoria="${Utils.escapeHtml(cat)}"></div>
+      `).join('');
+
+      categoriasOrdenadas.forEach(cat => {
+        UI.renderList(listaEl.querySelector(`[data-grupo-categoria="${CSS.escape(cat)}"]`), {
+          data: porCategoria[cat],
+          onCardClick: (r) => this.abrirFormProduto(r),
+          renderCard
+        });
       });
     };
     container.querySelector('#buscaProduto').addEventListener('input', (e) => desenhar(e.target.value));
