@@ -628,7 +628,7 @@ const Empreendimentos = {
   abrirFormInsumo(item, custo, draft) {
     const schema = [
       { key: 'produto_id', label: 'Insumo (produto)', type: 'select', required: true, optionsFrom: { fetch: () => Api.list('produtos').sort((a, b) => (a.nome || '').localeCompare(b.nome || '')), valueField: 'id', labelFn: p => p.nome } },
-      { key: 'unidade', label: 'Unidade (kg, L, un, sc...)', type: 'text' },
+      { key: 'unidade', label: 'Unidade (kg, L, un, sc...)', type: 'text', suggestions: Compras.unidadesProduto },
       { key: 'quantidade', label: 'Quantidade', type: 'number', step: '0.01', required: true },
       { key: 'valor_unitario', label: 'Valor unitário (R$)', type: 'number', step: '0.01', required: true }
     ];
@@ -636,6 +636,21 @@ const Empreendimentos = {
       titulo: item ? 'Editar insumo' : 'Novo insumo',
       schema,
       dados: item || { quantidade: 1 },
+      // Mesmo auto-preenchimento de unidade a partir do produto escolhido usado em Compras
+      // (ver Compras.abrirFormItem) — só enquanto o usuário não mexer direto no campo.
+      onRender: (box) => {
+        const form = box.querySelector('#dynForm');
+        const campoProdutoId = form.querySelector('[name="produto_id"]');
+        const campoUnidade = form.querySelector('[name="unidade"]');
+        if (!campoProdutoId || !campoUnidade) return;
+        let unidadeEditadaManualmente = false;
+        campoProdutoId.addEventListener('change', () => {
+          if (unidadeEditadaManualmente) return;
+          const produto = Api.get('produtos', campoProdutoId.value);
+          if (produto && produto.unidade) campoUnidade.value = produto.unidade;
+        });
+        campoUnidade.addEventListener('input', () => { unidadeEditadaManualmente = true; });
+      },
       onSalvar: async (dados) => {
         if (draft) {
           if (item) Object.assign(item, dados);

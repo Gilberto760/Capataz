@@ -11,6 +11,7 @@ const Compras = {
   ],
 
   categoriasProduto: ['Medicamentos', 'Vacinas', 'Vermífugos', 'Nutrição', 'Ferramentas', 'Equipamentos', 'Peças', 'Combustíveis', 'Lubrificantes', 'Agricultura', 'Alimento', 'Serviços', 'Diversos'],
+  unidadesProduto: ['kg', 'g', 'Litro', 'un', 'Saco 60 Kg', 'Tonelada', 'Arroba', 'Cabeça', 'Caixa', 'Pacote', 'Rolo', 'Metro'],
   tiposDocumentoCompra: ['Nota Fiscal', 'Recibo', 'Cupom Fiscal', 'Outro'],
 
   // Soma um campo de valor de uma tabela num período: {ano:'YYYY'} soma o ano inteiro,
@@ -614,13 +615,30 @@ const Compras = {
             onCancelado: () => reabrir(snapshot)
           });
         } } },
-      { key: 'unidade', label: 'Unidade', type: 'text', suggestions: ['kg', 'g', 'Litro', 'un', 'Saco 60 Kg', 'Tonelada', 'Arroba', 'Cabeça', 'Caixa', 'Pacote', 'Rolo', 'Metro'] },
+      { key: 'unidade', label: 'Unidade', type: 'text', suggestions: this.unidadesProduto },
       { key: 'quantidade', label: 'Quantidade', type: 'number', step: '0.01', required: true },
       { key: 'valor_unitario', label: 'Valor unitário (R$)', type: 'number', step: '0.01', required: true }
     ];
     UI.abrirFormulario({
       titulo: item ? 'Editar item' : 'Novo item da compra',
       schema,
+      // Ao escolher (ou trocar) o produto, carrega a unidade cadastrada nele. Uma vez que o
+      // usuário mexe direto no campo de unidade, ele para de ser sobrescrito — assim dá pra
+      // trocar de produto à vontade antes disso sem perder o auto-preenchimento, mas também
+      // dá pra ajustar a unidade na mão (ex: editando um item antigo) sem o app teimar em cima.
+      onRender: (box) => {
+        const form = box.querySelector('#dynForm');
+        const campoProdutoId = form.querySelector('[name="produto_id"]');
+        const campoUnidade = form.querySelector('[name="unidade"]');
+        if (!campoProdutoId || !campoUnidade) return;
+        let unidadeEditadaManualmente = false;
+        campoProdutoId.addEventListener('change', () => {
+          if (unidadeEditadaManualmente) return;
+          const produto = Api.get('produtos', campoProdutoId.value);
+          if (produto && produto.unidade) campoUnidade.value = produto.unidade;
+        });
+        campoUnidade.addEventListener('input', () => { unidadeEditadaManualmente = true; });
+      },
       dados: item || opcoes.dadosIniciais || { quantidade: 1 },
       onSalvar: async (dados) => {
         if (draft) {
@@ -740,7 +758,7 @@ const Compras = {
         emptyText: t ? 'Nenhum produto encontrado para essa pesquisa.' : 'Nenhum produto cadastrado ainda.',
         onCardClick: (r) => this.abrirFormProduto(r),
         renderCard: (r) => `
-          <div class="rec-title">${Utils.escapeHtml(r.nome)} ${r.categoria ? UI.badge(r.categoria, 'blue') : ''} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
+          <div class="rec-title">${Utils.escapeHtml(r.nome)} ${r.categoria ? UI.badge(r.categoria, 'blue') : ''} ${r.unidade ? UI.badge(r.unidade, 'green') : ''} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
           ${r.estoque_minimo ? `<div class="rec-row"><span>Estoque mínimo: ${Utils.fmtNum(r.estoque_minimo, 2)}</span></div>` : ''}`
       });
     };
@@ -756,6 +774,7 @@ const Compras = {
     const schema = [
       { key: 'nome', label: 'Nome do produto', type: 'text', required: true },
       { key: 'categoria', label: 'Categoria', type: 'text', suggestions: this.categoriasProduto },
+      { key: 'unidade', label: 'Unidade', type: 'text', suggestions: this.unidadesProduto },
       { key: 'estoque_minimo', label: 'Estoque mínimo (alerta)', type: 'number', step: '0.01' }
     ];
     UI.abrirFormulario({
@@ -1123,7 +1142,7 @@ const Compras = {
       { key: 'data_venda', label: 'Data da venda', type: 'date' },
       { key: 'comprador', label: 'Comprador', type: 'text', suggestions: this.compradoresConhecidos() },
       { key: 'data_pgto', label: 'Data do pagamento', type: 'date' },
-      { key: 'unidade', label: 'Unidade', type: 'text', suggestions: ['Saco 60 Kg', 'Tonelada', 'Arroba', 'Cabeça'] },
+      { key: 'unidade', label: 'Unidade', type: 'text', suggestions: this.unidadesProduto },
       { key: 'preco_sc', label: 'Preço (R$/un)', type: 'number', step: '0.01', required: true },
       { key: 'cotacao_dolar', label: 'Cotação do dólar no dia (R$)', type: 'number', step: '0.01' },
       { key: 'preco_sc_usd', label: 'Preço unitário (US$)', type: 'number', step: '0.01' },
@@ -1151,6 +1170,21 @@ const Compras = {
         const campoPrecoUsd = form.querySelector('[name="preco_sc_usd"]');
         campoPrecoUsd.readOnly = true;
         campoPrecoUsd.closest('.form-group').querySelector('label').textContent = 'Preço unitário (US$) — calculado';
+
+        // "Produto" aqui é texto livre (não tem produto_id) — então o auto-preenchimento da
+        // unidade só rola quando o texto digitado bate exatamente com o nome de um produto já
+        // cadastrado. Mesma trava das outras telas: parar assim que o usuário mexer na unidade.
+        const campoProduto = form.querySelector('[name="produto"]');
+        const campoUnidade = form.querySelector('[name="unidade"]');
+        let unidadeEditadaManualmente = false;
+        if (campoProduto && campoUnidade) {
+          campoProduto.addEventListener('input', () => {
+            if (unidadeEditadaManualmente) return;
+            const produto = Api.list('produtos').find(p => (p.nome || '').toLowerCase() === campoProduto.value.trim().toLowerCase());
+            if (produto && produto.unidade) campoUnidade.value = produto.unidade;
+          });
+          campoUnidade.addEventListener('input', () => { unidadeEditadaManualmente = true; });
+        }
 
         const elResumo = document.createElement('div');
         elResumo.className = 'form-group';

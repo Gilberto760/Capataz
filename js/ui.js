@@ -279,6 +279,9 @@ const UI = {
       if (!item) return;
       input.value = item.textContent;
       list.hidden = true;
+      // Mesmo motivo do combo com busca (_initSelectCombo): setar .value por código não dispara
+      // 'input' sozinho, e algo pode estar escutando esse campo pra reagir à escolha.
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     wrap.addEventListener('click', (e) => e.stopPropagation());
   },
@@ -324,6 +327,10 @@ const UI = {
       hidden.value = item.dataset.value;
       input.value = item.textContent;
       list.hidden = true;
+      // Setar .value por código nunca dispara 'change' sozinho — sem isso, nada que escute
+      // mudança nesse campo (ex: auto-preencher a unidade ao escolher um produto) percebe a
+      // escolha feita no combo de busca.
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
     });
     input.addEventListener('blur', () => {
       setTimeout(() => {
