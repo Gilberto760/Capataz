@@ -231,6 +231,12 @@ body {
 .stat-value.red { color: var(--red-600); }
 
 .section-title { font-size:14px; font-weight:700; margin:18px 0 10px; color: var(--green-900); }
+
+.categoria-produtos { margin-bottom:4px; }
+.categoria-produtos > summary.section-title { cursor:pointer; list-style:none; margin:14px 0 10px; }
+.categoria-produtos > summary.section-title::-webkit-details-marker { display:none; }
+.categoria-produtos > summary.section-title::before { content:'▸ '; }
+.categoria-produtos[open] > summary.section-title::before { content:'▾ '; }
 .summary-box { background:#fff; border:1px solid var(--border); border-radius: var(--radius); padding:12px 14px; font-size:14px; margin-bottom:10px; }
 
 .alert-item { padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:8px; border-left:4px solid; }

@@ -777,9 +777,13 @@ const Compras = {
         ...(porCategoria['Sem categoria'] ? ['Sem categoria'] : [])
       ];
 
+      // Recolhidos ao entrar na tela — só expande sozinho quando há uma busca ativa, pra já
+      // mostrar os resultados sem o usuário precisar abrir o grupo manualmente.
       listaEl.innerHTML = categoriasOrdenadas.map(cat => `
-        <h3 class="section-title">${Utils.escapeHtml(cat)} (${porCategoria[cat].length})</h3>
-        <div class="rec-list" data-grupo-categoria="${Utils.escapeHtml(cat)}"></div>
+        <details class="categoria-produtos" ${t ? 'open' : ''}>
+          <summary class="section-title">${Utils.escapeHtml(cat)} (${porCategoria[cat].length})</summary>
+          <div class="rec-list" data-grupo-categoria="${Utils.escapeHtml(cat)}"></div>
+        </details>
       `).join('');
 
       categoriasOrdenadas.forEach(cat => {
