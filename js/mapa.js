@@ -264,16 +264,20 @@ const Mapa = {
       const ocupacao = this._ocupacaoAberta(pasto.id);
       if (ocupacao) {
         const atrasado = this._ocupacaoAtrasada(ocupacao);
+        const dias = Utils.diasEntre(ocupacao.data_entrada);
+        // "Xd/Yd" = dias que já está lá / dias previstos — direto no mapa, sem precisar abrir
+        // nada ou passar o mouse em cima, igual o ícone de descanso já mostra pros vazios.
+        const rotulo = `🐄 ${dias}d${ocupacao.dias_previstos != null ? '/' + ocupacao.dias_previstos + 'd' : ''}`;
         const marcador = L.marker(layer.getBounds().getCenter(), {
           icon: L.divIcon({
             className: `icone-ocupacao-mapa ${atrasado ? 'atrasado' : ''}`,
-            html: '🐄',
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
+            html: rotulo,
+            iconSize: [58, 22],
+            iconAnchor: [29, 11]
           }),
           interactive: true
         });
-        marcador.bindTooltip(`${ocupacao.nome_lote} — ${Utils.diasEntre(ocupacao.data_entrada)} dia(s) neste piquete`);
+        marcador.bindTooltip(`${ocupacao.nome_lote} — ${dias} dia(s) neste piquete${ocupacao.dias_previstos != null ? ' (previsto ' + ocupacao.dias_previstos + ')' : ''}`);
         marcador.on('click', () => this._gerenciarOcupacao(container, fazenda, pasto));
         this._marcadoresOcupacao[pasto.id] = marcador;
         if (!this._pastosOcultos.has(pasto.id)) this._grupoOcupacao.addLayer(marcador);
