@@ -155,6 +155,52 @@ const Relatorios = {
       </div>`;
   },
 
+  // Colunas duplas de receita/despesa por ano, com o saldo (receita - despesa) escrito em cima
+  // de cada par — verde quando positivo, vermelho quando negativo. onColClick(ano) abre o
+  // detalhe dos lançamentos daquele ano (receita e despesa juntas).
+  graficoReceitaDespesaSaldo(anos, receitaPorAno, despesaPorAno, onColClick) {
+    if (!anos.length) return '';
+    const max = Math.max(...anos.map(a => Math.max(receitaPorAno[a] || 0, despesaPorAno[a] || 0)), 1);
+    const idBase = 'graficoRxD_' + Math.random().toString(36).slice(2, 8);
+
+    if (onColClick) {
+      setTimeout(() => {
+        const el = document.getElementById(idBase);
+        if (!el) return;
+        el.querySelectorAll('[data-ano-rxd]').forEach(col => {
+          col.addEventListener('click', () => onColClick(col.dataset.anoRxd));
+        });
+      }, 0);
+    }
+
+    return `
+      <h3 class="section-title">Receita, despesa e saldo por ano</h3>
+      <div class="bar-chart" id="${idBase}">
+        <div class="grafico-vendas-legenda">
+          <span><span class="legenda-dot receita"></span>Receita</span>
+          <span><span class="legenda-dot despesa"></span>Despesa</span>
+        </div>
+        <div class="grafico-vendas-anual">
+          ${anos.map(a => {
+            const receita = receitaPorAno[a] || 0;
+            const despesa = despesaPorAno[a] || 0;
+            const saldo = receita - despesa;
+            return `
+            <div class="grafico-vendas-col" ${onColClick ? `data-ano-rxd="${a}"` : ''}>
+              <div class="grafico-vendas-valores">
+                <span class="saldo ${saldo >= 0 ? 'pos' : 'neg'}">${Utils.fmtMoeda(saldo)}</span>
+              </div>
+              <div class="grafico-vendas-barras">
+                <div class="grafico-vendas-barra receita" style="height:${(receita / max * 100).toFixed(1)}%" title="Receita: ${Utils.fmtMoeda(receita)}"></div>
+                <div class="grafico-vendas-barra despesa" style="height:${(despesa / max * 100).toFixed(1)}%" title="Despesa: ${Utils.fmtMoeda(despesa)}"></div>
+              </div>
+              <div class="grafico-vendas-ano">${a}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  },
+
   /* ---------- Relatório: Rebanho ---------- */
   renderRebanho(container) {
     const animais = Api.list('animais');
@@ -485,8 +531,6 @@ const Relatorios = {
           <div class="stat-card"><div class="stat-label">Margem</div><div class="stat-value">${Utils.fmtNum(margem, 1)}%</div></div>
         </div>
 
-        ${this.graficoEvolucaoVendas(vendas)}
-
         ${(() => {
           const linhaProducao = (r) => ({ titulo: r.destinatario || '(produção)', sub: 'Produção', data: r.data, valorFmt: Utils.fmtMoeda(r.valor_total), onAbrir: () => Compras.abrirFormProducao(r) });
           const linhaVenda = (r) => ({ titulo: r.comprador || '(venda)', sub: 'Vendas', data: r.data_venda, valorFmt: Utils.fmtMoeda(r.valor_total), onAbrir: () => Compras.abrirFormVenda(r) });
@@ -498,16 +542,14 @@ const Relatorios = {
           };
 
           return `
-            ${anosAsc.length > 1 ? this.barChart('Receita por ano', anosAsc.map(a => [a, receitaPorAno[a]]), Utils.fmtMoeda, (ano) =>
-              this.abrirDetalheLinha('Receita por ano — ' + ano, [
+            ${anosAsc.length > 1 ? this.graficoReceitaDespesaSaldo(anosAsc, receitaPorAno, despesaPorAno, (ano) =>
+              this.abrirDetalheLinha('Receita e despesa em ' + ano, [
                 ...producao.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaProducao),
-                ...vendas.filter(r => (r.data_venda || '').slice(0, 4) === ano).map(linhaVenda)
-              ])) : ''}
-            ${anosAsc.length > 1 ? this.barChart('Despesa por ano', anosAsc.map(a => [a, despesaPorAno[a]]), Utils.fmtMoeda, (ano) =>
-              this.abrirDetalheLinha('Despesa por ano — ' + ano, [
+                ...vendas.filter(r => (r.data_venda || '').slice(0, 4) === ano).map(linhaVenda),
                 ...compras.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaCompraFin),
                 ...despesas.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaDespesaFin)
               ])) : ''}
+            ${this.graficoEvolucaoVendas(vendas)}
             ${this.barChart('Receita por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), receitaPorMes[m]]), Utils.fmtMoeda, (label, idx) => {
               const mesIso = meses[idx];
               this.abrirDetalheLinha('Receita em ' + this.labelMes(mesIso), [
