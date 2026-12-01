@@ -93,6 +93,33 @@ const Relatorios = {
     });
   },
 
+  // Igual abrirDetalheLinha, mas separa os registros em grupos (ex: Receitas / Despesas),
+  // cada um recolhido por padrão — pra clicar e expandir só o que interessa, em vez de uma
+  // lista única enorme com tudo misturado. grupos: [{ titulo, linhas, totalFmt? }].
+  abrirDetalheAgrupado(titulo, grupos) {
+    const comDados = grupos.filter(g => g.linhas.length);
+    if (!comDados.length) { Utils.toast('Nenhum registro encontrado.'); return; }
+    const html = comDados.map((g, i) => `
+      <details class="categoria-produtos">
+        <summary class="section-title">${Utils.escapeHtml(g.titulo)} (${g.linhas.length})${g.totalFmt ? ' · ' + g.totalFmt : ''}</summary>
+        <div class="rec-list" data-grupo-detalhe="${i}"></div>
+      </details>`).join('');
+    const box = UI.abrirInfo({ titulo, html });
+    comDados.forEach((g, i) => {
+      UI.renderList(box.querySelector(`[data-grupo-detalhe="${i}"]`), {
+        data: g.linhas,
+        onCardClick: (l) => { if (l.onAbrir) l.onAbrir(); },
+        renderCard: (l) => `
+          <div class="rec-title">${Utils.escapeHtml(l.titulo || '-')}</div>
+          <div class="rec-row">
+            <span>${l.data ? Utils.fmtData(l.data) : '-'}</span>
+            ${l.sub ? `<span>${Utils.escapeHtml(l.sub)}</span>` : ''}
+            <span><b>${l.valorFmt != null ? l.valorFmt : ''}</b></span>
+          </div>`
+      });
+    });
+  },
+
   // Gráfico de colunas duplas (R$ e US$ lado a lado, cada moeda na sua própria escala — os
   // valores não são comparáveis em altura entre si, só a evolução de cada um ao longo dos anos).
   // US$ de cada venda é derivado na hora (valor_total / cotacao_dolar do próprio registro); vendas
@@ -543,11 +570,23 @@ const Relatorios = {
 
           return `
             ${anosAsc.length > 1 ? this.graficoReceitaDespesaSaldo(anosAsc, receitaPorAno, despesaPorAno, (ano) =>
-              this.abrirDetalheLinha('Receita e despesa em ' + ano, [
-                ...producao.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaProducao),
-                ...vendas.filter(r => (r.data_venda || '').slice(0, 4) === ano).map(linhaVenda),
-                ...compras.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaCompraFin),
-                ...despesas.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaDespesaFin)
+              this.abrirDetalheAgrupado('Receita e despesa em ' + ano, [
+                {
+                  titulo: 'Receitas',
+                  totalFmt: Utils.fmtMoeda(receitaPorAno[ano]),
+                  linhas: [
+                    ...producao.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaProducao),
+                    ...vendas.filter(r => (r.data_venda || '').slice(0, 4) === ano).map(linhaVenda)
+                  ]
+                },
+                {
+                  titulo: 'Despesas',
+                  totalFmt: Utils.fmtMoeda(despesaPorAno[ano]),
+                  linhas: [
+                    ...compras.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaCompraFin),
+                    ...despesas.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaDespesaFin)
+                  ]
+                }
               ])) : ''}
             ${this.graficoEvolucaoVendas(vendas)}
             ${this.barChart('Receita por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), receitaPorMes[m]]), Utils.fmtMoeda, (label, idx) => {
