@@ -12,10 +12,18 @@ const Relatorios = {
       return;
     }
     sub = sub || 'rebanho';
+    const titulos = { rebanho: 'Como está o rebanho', compras: 'Para onde o dinheiro está indo', financeiro: 'Receita x despesa e evolução das vendas' };
+    container.innerHTML = `
+      <div class="hello-bar">
+        <div class="hello-title">📊 Relatórios</div>
+        <div class="hello-sub" style="text-transform:none;">${titulos[sub] || titulos.rebanho}</div>
+      </div>
+      <div id="relatoriosCorpo"></div>`;
+    const corpo = container.querySelector('#relatoriosCorpo');
     const map = {
-      rebanho: () => this.renderRebanho(container),
-      compras: () => this.renderCompras(container),
-      financeiro: () => this.renderFinanceiro(container)
+      rebanho: () => this.renderRebanho(corpo),
+      compras: () => this.renderCompras(corpo),
+      financeiro: () => this.renderFinanceiro(corpo)
     };
     (map[sub] || map.rebanho)();
   },
@@ -83,6 +91,68 @@ const Relatorios = {
           <span><b>${l.valorFmt != null ? l.valorFmt : ''}</b></span>
         </div>`
     });
+  },
+
+  // Gráfico de colunas duplas (R$ e US$ lado a lado, cada moeda na sua própria escala — os
+  // valores não são comparáveis em altura entre si, só a evolução de cada um ao longo dos anos).
+  // US$ de cada venda é derivado na hora (valor_total / cotacao_dolar do próprio registro); vendas
+  // sem cotação de dólar lançada só entram no total em R$, não têm como virar US$.
+  graficoEvolucaoVendas(vendas) {
+    const porAno = {};
+    vendas.forEach(v => {
+      const ano = (v.data_venda || '').slice(0, 4);
+      if (!ano) return;
+      porAno[ano] = porAno[ano] || { brl: 0, usd: 0, temUsd: false };
+      porAno[ano].brl += Number(v.valor_total || 0);
+      if (v.cotacao_dolar) { porAno[ano].usd += Number(v.valor_total || 0) / Number(v.cotacao_dolar); porAno[ano].temUsd = true; }
+    });
+    const anos = Object.keys(porAno).sort();
+    const idBase = 'graficoVendas_' + Math.random().toString(36).slice(2, 8);
+    if (!anos.length) {
+      return `<h3 class="section-title">Evolução das vendas (R$ e US$)</h3><div class="bar-chart"><div class="empty-state">Nenhuma venda lançada ainda.</div></div>`;
+    }
+    const maxBrl = Math.max(...anos.map(a => porAno[a].brl), 1);
+    const maxUsd = Math.max(...anos.map(a => porAno[a].usd), 1);
+
+    setTimeout(() => {
+      const el = document.getElementById(idBase);
+      if (!el) return;
+      el.querySelectorAll('[data-ano-venda]').forEach(col => {
+        col.addEventListener('click', () => {
+          const ano = col.dataset.anoVenda;
+          this.abrirDetalheLinha('Vendas em ' + ano, vendas.filter(v => (v.data_venda || '').slice(0, 4) === ano).map(v => ({
+            titulo: v.comprador || v.produto || '(venda)',
+            sub: v.produto || '-',
+            data: v.data_venda,
+            valorFmt: Utils.fmtMoeda(v.valor_total) + (v.cotacao_dolar ? ' · US$ ' + Utils.fmtNum(Number(v.valor_total || 0) / Number(v.cotacao_dolar), 2) : ''),
+            onAbrir: () => Compras.abrirFormVenda(v)
+          })));
+        });
+      });
+    }, 0);
+
+    return `
+      <h3 class="section-title">Evolução das vendas (R$ e US$)</h3>
+      <div class="bar-chart" id="${idBase}">
+        <div class="grafico-vendas-legenda">
+          <span><span class="legenda-dot brl"></span>Reais (R$)</span>
+          <span><span class="legenda-dot usd"></span>Dólares (US$)</span>
+        </div>
+        <div class="grafico-vendas-anual">
+          ${anos.map(a => `
+            <div class="grafico-vendas-col" data-ano-venda="${a}">
+              <div class="grafico-vendas-valores">
+                <span class="brl">${Utils.fmtMoeda(porAno[a].brl)}</span>
+                ${porAno[a].temUsd ? `<span class="usd">US$ ${Utils.fmtNum(porAno[a].usd, 0)}</span>` : ''}
+              </div>
+              <div class="grafico-vendas-barras">
+                <div class="grafico-vendas-barra brl" style="height:${(porAno[a].brl / maxBrl * 100).toFixed(1)}%"></div>
+                <div class="grafico-vendas-barra usd" style="height:${porAno[a].temUsd ? (porAno[a].usd / maxUsd * 100).toFixed(1) : 0}%"></div>
+              </div>
+              <div class="grafico-vendas-ano">${a}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
   },
 
   /* ---------- Relatório: Rebanho ---------- */
@@ -414,6 +484,8 @@ const Relatorios = {
           <div class="stat-card"><div class="stat-label">Resultado</div><div class="stat-value" style="color:${resultado >= 0 ? 'var(--green-700)' : 'var(--red-700,#c0392b)'}">${Utils.fmtMoeda(resultado)}</div></div>
           <div class="stat-card"><div class="stat-label">Margem</div><div class="stat-value">${Utils.fmtNum(margem, 1)}%</div></div>
         </div>
+
+        ${this.graficoEvolucaoVendas(vendas)}
 
         ${(() => {
           const linhaProducao = (r) => ({ titulo: r.destinatario || '(produção)', sub: 'Produção', data: r.data, valorFmt: Utils.fmtMoeda(r.valor_total), onAbrir: () => Compras.abrirFormProducao(r) });

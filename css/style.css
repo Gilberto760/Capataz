@@ -282,6 +282,23 @@ body {
 .bar-fill { background: var(--green-600); height:100%; border-radius:6px; }
 .bar-value { text-align:right; font-weight:600; }
 
+/* ---------- Gráfico de colunas: evolução das vendas (R$ e US$) ---------- */
+.grafico-vendas-legenda { display:flex; gap:16px; font-size:12px; color: var(--text-muted); margin-bottom:12px; }
+.legenda-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+.legenda-dot.brl { background: var(--green-600); }
+.legenda-dot.usd { background: var(--blue-600); }
+.grafico-vendas-anual { display:flex; gap:18px; overflow-x:auto; padding-bottom:4px; }
+.grafico-vendas-col { display:flex; flex-direction:column; align-items:center; flex-shrink:0; width:76px; cursor:pointer; }
+.grafico-vendas-valores { display:flex; flex-direction:column; align-items:center; font-size:11px; font-weight:700; line-height:1.4; margin-bottom:4px; min-height:30px; justify-content:flex-end; }
+.grafico-vendas-valores .brl { color: var(--green-700); }
+.grafico-vendas-valores .usd { color: var(--blue-600); }
+.grafico-vendas-barras { display:flex; align-items:flex-end; gap:6px; height:120px; width:100%; justify-content:center; }
+.grafico-vendas-barra { width:22px; border-radius:6px 6px 0 0; min-height:2px; transition:height .2s; }
+.grafico-vendas-barra.brl { background: var(--green-600); }
+.grafico-vendas-barra.usd { background: var(--blue-600); }
+.grafico-vendas-ano { font-size:12px; font-weight:600; color: var(--text-muted); margin-top:8px; }
+.grafico-vendas-col:hover .grafico-vendas-barra { opacity:0.85; }
+
 /* ---------- Formulário em página (config) ---------- */
 .form-card { background:#fff; border:1px solid var(--border); border-radius: var(--radius); padding:16px; margin-bottom:16px; }
 .hint { font-size:13px; color: var(--text-muted); margin-top:0; }
