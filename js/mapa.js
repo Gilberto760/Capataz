@@ -14,8 +14,10 @@ const Mapa = {
   _modoDesenho: 'pasto', // 'pasto' | 'distancia' | 'area' — decide o que fazer no próximo draw:created
   _fazendaAtual: null,
   _pastoLayers: {},     // talhaoId -> layer do Leaflet (mesmo quando oculto, pra focar/recalcular bounds)
-  _pastosOcultos: new Set(), // talhaoId dos pastos escondidos do mapa (só visualização, não persiste no banco)
+  _pastosOcultos: new Set(), // talhaoId dos pastos escondidos do mapa (não persiste no banco, só no localStorage deste navegador)
   _pastasAbertas: new Set(), // pastaId das pastas que o usuário abriu (começam todas recolhidas)
+  _visibilidadeInicializada: false, // já aplicamos a visibilidade salva nesta sessão de página?
+  _PASTOS_VISIVEIS_KEY: 'capatazMapaPastosVisiveis_v1',
 
   tiposUsoPasto: ['Pastagem', 'Lavoura', 'Reserva/APP', 'Benfeitoria', 'Outro'],
 
@@ -27,6 +29,16 @@ const Mapa = {
     if (!window.L || !window.L.Draw) {
       container.innerHTML = `<div class="empty-state">O mapa precisa de conexão com a internet pra carregar (Leaflet/Leaflet.draw). Tente de novo com internet.</div>`;
       return;
+    }
+
+    // Ao abrir o Mapa pela primeira vez nesta sessão de página, só mostra os pastos que já
+    // estavam visíveis na última vez que o app foi usado (lido do localStorage) — todo o resto
+    // nasce oculto. Roda uma vez só: depois disso, o usuário é quem decide o que mostrar/ocultar,
+    // e um pasto novo (desenhado ou importado agora) continua nascendo visível normalmente.
+    if (!this._visibilidadeInicializada) {
+      this._visibilidadeInicializada = true;
+      const visiveisSalvos = this._carregarPastosVisiveisSalvos();
+      Api.list('talhoes').forEach(t => { if (!visiveisSalvos.has(t.id)) this._pastosOcultos.add(t.id); });
     }
 
     const fazendas = Api.list('fazendas').sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
@@ -565,6 +577,18 @@ const Mapa = {
     if (layer) this._mapa.fitBounds(layer.getBounds(), { padding: [30, 30] });
   },
 
+  /* Lê/grava no localStorage deste navegador quais pastos estavam visíveis — assim, na próxima
+     vez que o app abrir, só esses (e nenhum outro) nascem visíveis de novo (ver render()). */
+  _carregarPastosVisiveisSalvos() {
+    try { return new Set(JSON.parse(localStorage.getItem(this._PASTOS_VISIVEIS_KEY)) || []); }
+    catch (e) { return new Set(); }
+  },
+
+  _salvarPastosVisiveis() {
+    const visiveis = Api.list('talhoes').filter(t => !this._pastosOcultos.has(t.id)).map(t => t.id);
+    try { localStorage.setItem(this._PASTOS_VISIVEIS_KEY, JSON.stringify(visiveis)); } catch (e) {}
+  },
+
   /* Oculta/mostra um pasto no mapa (não exclui nada, só tira/coloca o polígono do grupo visível). */
   _alternarVisibilidadePasto(id) {
     const layer = this._pastoLayers[id];
@@ -578,6 +602,7 @@ const Mapa = {
       if (layer) this._grupoPastos.removeLayer(layer);
       if (marcador) this._grupoOcupacao.removeLayer(marcador);
     }
+    this._salvarPastosVisiveis();
   },
 
   /* ids dos pastos dentro de uma pasta, incluindo os das subpastas dela. */
@@ -596,6 +621,7 @@ const Mapa = {
       const marcador = this._marcadoresOcupacao[t.id] || this._marcadoresDescanso[t.id];
       if (marcador) { if (todasOcultas) this._grupoOcupacao.addLayer(marcador); else this._grupoOcupacao.removeLayer(marcador); }
     });
+    this._salvarPastosVisiveis();
   },
 
   _alternarVisibilidadePasta(fazenda, pastaId) {
