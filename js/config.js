@@ -16,6 +16,8 @@ const Config = {
         </div>
         <p class="hint">Banco de dados: Supabase (Postgres), plano gratuito.<br/>Última sincronização: ${ultimaSync}</p>
         <button class="btn btn-secondary" id="btnSincronizarAgora">🔄 Sincronizar agora</button>
+        <button class="btn btn-ghost" id="btnVerificarAtualizacao" style="margin-top:8px;">⬆️ Verificar se há uma versão mais nova do app</button>
+        <p class="hint" style="margin-top:6px;">"Sincronizar agora" só manda/busca os dados. Se uma alteração continuar sumindo mesmo depois de sincronizar, o app pode estar desatualizado neste aparelho — use o botão acima, ou feche o app por completo (não só minimize) e abra de novo.</p>
       </div>
 
       ${pendencias ? `
@@ -71,6 +73,25 @@ const Config = {
       await Api.carregarTudo();
       Utils.toast('Sincronização concluída.');
       App.refresh();
+    });
+
+    // Checagem manual de versão do app — complementa a checagem automática (ver app.js), que
+    // depende do navegador rodar o setInterval/visibilitychange, algo que o sistema do celular
+    // pode suspender enquanto o app fica minimizado por muito tempo. Esse botão força a checagem
+    // na hora, sem depender de fechar e abrir o app várias vezes.
+    container.querySelector('#btnVerificarAtualizacao').addEventListener('click', async () => {
+      if (!('serviceWorker' in navigator)) { Utils.toast('Este navegador não suporta Service Worker.', 'error'); return; }
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) { Utils.toast('Nada registrado ainda — recarregue a página e tente de novo.', 'error'); return; }
+      Utils.toast('Verificando...');
+      let achouNova = false;
+      reg.addEventListener('updatefound', () => { achouNova = true; });
+      await reg.update().catch(() => {});
+      setTimeout(() => {
+        Utils.toast(achouNova
+          ? 'Versão nova encontrada — o app vai recarregar sozinho em instantes.'
+          : 'Você já está na versão mais recente.');
+      }, 1200);
     });
 
     container.querySelector('#btnExportarBackup').addEventListener('click', () => {
