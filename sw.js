@@ -1,9 +1,10 @@
-const CACHE_NAME = 'capataz-v129';
+const CACHE_NAME = 'capataz-v130';
 const ARQUIVOS = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './js/auth.js',
   './js/db.js',
   './js/utils.js',
   './js/api.js',

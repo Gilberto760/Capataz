@@ -42,6 +42,12 @@ const Config = {
         <button class="btn btn-secondary" id="btnExportarBackup">⬇ Exportar tarefas locais (.json)</button>
       </div>
 
+      <h3 class="section-title">Acesso</h3>
+      <div class="form-card">
+        <p class="hint">Este aparelho está liberado com a senha de acesso ao app.</p>
+        <button class="btn btn-ghost" id="btnSairAcesso">🔒 Sair (pedir senha de novo neste aparelho)</button>
+      </div>
+
       <h3 class="section-title">Sobre</h3>
       <div class="form-card">
         <p class="hint">Capataz Web · banco de dados Supabase/Postgres.<br/>Módulo atual: Rebanho (Animais, Partos, Lactações, Movimentações, ADAPEC). Demais módulos (Agricultura, Financeiro, Propriedade) chegam nas próximas etapas.</p>
@@ -92,6 +98,12 @@ const Config = {
           ? 'Versão nova encontrada — o app vai recarregar sozinho em instantes.'
           : 'Você já está na versão mais recente.');
       }, 1200);
+    });
+
+    container.querySelector('#btnSairAcesso').addEventListener('click', () => {
+      if (!Utils.confirmar('Sair? Vai pedir a senha de acesso de novo neste aparelho.')) return;
+      localStorage.removeItem('capatazAutenticado_v1');
+      location.reload();
     });
 
     container.querySelector('#btnExportarBackup').addEventListener('click', () => {
