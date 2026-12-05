@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capataz-v128';
+const CACHE_NAME = 'capataz-v129';
 const ARQUIVOS = [
   './',
   './index.html',

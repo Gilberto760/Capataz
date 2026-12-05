@@ -39,7 +39,17 @@ const App = {
       // da fila acabar de subir sobrescreve o cache local inteiro com uma versão do servidor
       // que ainda não tem esses registros novos, e eles somem da tela pra sempre (mesmo com o
       // envio tendo dado certo depois, só silenciosamente no servidor).
-      Api.sincronizar().then(() => Api.carregarTudo()).then(() => this.refresh());
+      const buscarAtualizacoes = () => Api.sincronizar().then(() => Api.carregarTudo()).then(() => this.refresh());
+      buscarAtualizacoes();
+      // Sem isso, carregarTudo() só rodava uma vez (ao abrir a página) — um lançamento feito em
+      // OUTRO aparelho nunca aparecia aqui até alguém recarregar a página inteira ou clicar em
+      // "Sincronizar agora" manualmente. No celular, que fica dias aberto em segundo plano sem
+      // recarregar de verdade, isso fazia parecer que o lançamento tinha sumido.
+      setInterval(buscarAtualizacoes, 3 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') buscarAtualizacoes();
+      });
+      window.addEventListener('online', buscarAtualizacoes);
     }
 
     // Botão de sincronizar manual na barra superior — igual ao "Sincronizar agora" de Config,
