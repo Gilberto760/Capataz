@@ -300,6 +300,8 @@ body {
 .grafico-vendas-barra.brl, .grafico-vendas-barra.receita { background: var(--green-600); }
 .grafico-vendas-barra.usd { background: var(--blue-600); }
 .grafico-vendas-barra.despesa { background: var(--red-600); }
+.grafico-vendas-col.selecionado { background: var(--green-100); border-radius: 8px; }
+.grafico-vendas-col.selecionado .grafico-vendas-ano { color: var(--green-700); font-weight:700; }
 .grafico-vendas-ano { font-size:12px; font-weight:600; color: var(--text-muted); margin-top:8px; }
 .grafico-vendas-col:hover .grafico-vendas-barra { opacity:0.85; }
 

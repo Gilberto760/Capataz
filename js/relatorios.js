@@ -124,7 +124,7 @@ const Relatorios = {
   // valores não são comparáveis em altura entre si, só a evolução de cada um ao longo dos anos).
   // US$ de cada venda é derivado na hora (valor_total / cotacao_dolar do próprio registro); vendas
   // sem cotação de dólar lançada só entram no total em R$, não têm como virar US$.
-  graficoEvolucaoVendas(vendas) {
+  graficoEvolucaoVendas(vendas, anoDestaque) {
     const porAno = {};
     vendas.forEach(v => {
       const ano = (v.data_venda || '').slice(0, 4);
@@ -167,7 +167,7 @@ const Relatorios = {
         </div>
         <div class="grafico-vendas-anual">
           ${anos.map(a => `
-            <div class="grafico-vendas-col" data-ano-venda="${a}">
+            <div class="grafico-vendas-col ${anoDestaque && a === anoDestaque ? 'selecionado' : ''}" data-ano-venda="${a}">
               <div class="grafico-vendas-valores">
                 <span class="brl">${Utils.fmtMoeda(porAno[a].brl)}</span>
                 ${porAno[a].temUsd ? `<span class="usd">US$ ${Utils.fmtNum(porAno[a].usd, 0)}</span>` : ''}
@@ -187,7 +187,7 @@ const Relatorios = {
   // `chaves` são as chaves reais usadas pra buscar nos dois objetos (ex: "2024" ou "2024-03");
   // `labelFn` (opcional) formata o que aparece embaixo da coluna (ex: "Mar/24"), sem mudar a
   // chave usada no clique. onColClick(chave) abre o detalhe dos lançamentos daquele período.
-  graficoReceitaDespesaSaldo(titulo, chaves, receitaPorChave, despesaPorChave, onColClick, labelFn) {
+  graficoReceitaDespesaSaldo(titulo, chaves, receitaPorChave, despesaPorChave, onColClick, labelFn, chaveDestaque) {
     if (!chaves.length) return '';
     const max = Math.max(...chaves.map(c => Math.max(receitaPorChave[c] || 0, despesaPorChave[c] || 0)), 1);
     const idBase = 'graficoRxD_' + Math.random().toString(36).slice(2, 8);
@@ -215,7 +215,7 @@ const Relatorios = {
             const despesa = despesaPorChave[c] || 0;
             const saldo = receita - despesa;
             return `
-            <div class="grafico-vendas-col" ${onColClick ? `data-chave-rxd="${c}"` : ''}>
+            <div class="grafico-vendas-col ${chaveDestaque && c === chaveDestaque ? 'selecionado' : ''}" ${onColClick ? `data-chave-rxd="${c}"` : ''}>
               <div class="grafico-vendas-valores">
                 <span class="saldo ${saldo >= 0 ? 'pos' : 'neg'}">${Utils.fmtMoeda(saldo)}</span>
               </div>
@@ -522,8 +522,13 @@ const Relatorios = {
       despesas.forEach(r => { const a = (r.data || '').slice(0, 4); if (a in despesaPorAno) despesaPorAno[a] += Number(r.valor || 0); });
       const anosAsc = anos.slice().sort();
 
-      // Receita/Despesa por mês (últimos 12 meses corridos, independe do filtro de ano).
-      const meses = this.ultimosMeses(12);
+      // Receita/Despesa por mês: com "Todos os anos" mostra os últimos 12 meses corridos;
+      // com um ano específico selecionado, mostra Jan–Dez daquele ano — pra esse gráfico
+      // também "virar" junto com o filtro, em vez de ficar sempre preso ao mês atual.
+      const meses = anoAtivo === 'todos'
+        ? this.ultimosMeses(12)
+        : Array.from({ length: 12 }, (_, i) => anoAtivo + '-' + String(i + 1).padStart(2, '0'));
+      const tituloGraficoMensal = 'Receita, despesa e saldo por mês' + (anoAtivo === 'todos' ? ' (últimos 12 meses)' : ' em ' + anoAtivo);
       const receitaPorMes = {}, despesaPorMes = {};
       meses.forEach(m => { receitaPorMes[m] = 0; despesaPorMes[m] = 0; });
       producao.forEach(r => { const m = (r.data || '').slice(0, 7); if (m in receitaPorMes) receitaPorMes[m] += Number(r.valor_total || 0); });
@@ -589,9 +594,9 @@ const Relatorios = {
                     ...despesas.filter(r => (r.data || '').slice(0, 4) === ano).map(linhaDespesaFin)
                   ]
                 }
-              ])) : ''}
-            ${this.graficoEvolucaoVendas(vendas)}
-            ${this.graficoReceitaDespesaSaldo('Receita, despesa e saldo por mês (últimos 12 meses)', meses, receitaPorMes, despesaPorMes, (mesIso) =>
+              ]), undefined, anoAtivo !== 'todos' ? anoAtivo : null) : ''}
+            ${this.graficoEvolucaoVendas(vendas, anoAtivo !== 'todos' ? anoAtivo : null)}
+            ${this.graficoReceitaDespesaSaldo(tituloGraficoMensal, meses, receitaPorMes, despesaPorMes, (mesIso) =>
               this.abrirDetalheAgrupado('Receita e despesa em ' + this.labelMes(mesIso), [
                 {
                   titulo: 'Receitas',
