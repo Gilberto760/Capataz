@@ -302,6 +302,28 @@ body {
 .grafico-vendas-barra.despesa { background: var(--red-600); }
 .grafico-vendas-col.selecionado { background: var(--green-100); border-radius: 8px; }
 .grafico-vendas-col.selecionado .grafico-vendas-ano { color: var(--green-700); font-weight:700; }
+
+/* Linha contínua desenhada por cima das colunas (saldo sobre receita/despesa, ou o próprio
+   lineChart) — ver Relatorios._desenharLinha. */
+.grafico-linha-overlay { position:absolute; left:0; pointer-events:none; overflow:visible; }
+.linha-traco { fill:none; stroke: var(--green-600); stroke-width:2.5; }
+.linha-area { fill: var(--green-100); opacity:0.7; }
+.linha-ponto { fill: var(--card-bg); stroke: var(--green-600); stroke-width:2; }
+.linha-saldo-traco { fill:none; stroke: var(--blue-600); stroke-width:2.5; }
+.linha-saldo-ponto { fill: var(--card-bg); stroke: var(--blue-600); stroke-width:2; }
+.linha-zero { stroke: var(--border); stroke-dasharray: 3 3; }
+.legenda-dot.linha-saldo { background: var(--blue-600); }
+
+/* Gráfico de rosca (composição de um total em partes) — ver Relatorios.donutChart. */
+.donut-chart { display:flex; flex-wrap:wrap; align-items:center; gap:20px; padding:4px 0; }
+.donut-svg { width:150px; height:150px; flex-shrink:0; }
+.donut-total-label { font-size:9px; fill: var(--text-muted); text-transform:uppercase; letter-spacing:.04em; }
+.donut-total-valor { font-size:13px; fill: var(--text); font-weight:700; }
+.donut-legenda { flex:1; min-width:160px; display:flex; flex-direction:column; gap:8px; }
+.donut-legenda-item { display:flex; align-items:center; gap:8px; font-size:13px; }
+.donut-dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
+.donut-legenda-label { flex:1; color: var(--text); }
+.donut-legenda-valor { color: var(--text-muted); white-space:nowrap; }
 .grafico-vendas-ano { font-size:12px; font-weight:600; color: var(--text-muted); margin-top:8px; }
 .grafico-vendas-col:hover .grafico-vendas-barra { opacity:0.85; }
 

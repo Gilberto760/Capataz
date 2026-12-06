@@ -192,15 +192,18 @@ const Relatorios = {
     const max = Math.max(...chaves.map(c => Math.max(receitaPorChave[c] || 0, despesaPorChave[c] || 0)), 1);
     const idBase = 'graficoRxD_' + Math.random().toString(36).slice(2, 8);
 
-    if (onColClick) {
-      setTimeout(() => {
-        const el = document.getElementById(idBase);
-        if (!el) return;
+    setTimeout(() => {
+      const el = document.getElementById(idBase);
+      if (!el) return;
+      if (onColClick) {
         el.querySelectorAll('[data-chave-rxd]').forEach(col => {
           col.addEventListener('click', () => onColClick(col.dataset.chaveRxd));
         });
-      }, 0);
-    }
+      }
+      // Saldo (receita - despesa) também como linha contínua sobre as barras — dá pra ver a
+      // tendência do resultado de um olhar só, em vez de ter que comparar barra a barra.
+      this._desenharLinha(el, chaves.map(c => (Number(receitaPorChave[c]) || 0) - (Number(despesaPorChave[c]) || 0)), { zerada: true });
+    }, 0);
 
     return `
       <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
@@ -208,6 +211,7 @@ const Relatorios = {
         <div class="grafico-vendas-legenda">
           <span><span class="legenda-dot receita"></span>Receita</span>
           <span><span class="legenda-dot despesa"></span>Despesa</span>
+          <span><span class="legenda-dot linha-saldo"></span>Saldo</span>
         </div>
         <div class="grafico-vendas-anual">
           ${chaves.map(c => {
@@ -226,6 +230,163 @@ const Relatorios = {
               <div class="grafico-vendas-ano">${Utils.escapeHtml(labelFn ? labelFn(c) : c)}</div>
             </div>`;
           }).join('')}
+        </div>
+      </div>`;
+  },
+
+  // Desenha uma linha (reta contínua) sobre um gráfico de colunas já renderizado (ex: o saldo
+  // por cima das barras de receita/despesa, ou a própria linha de um lineChart). Mede a posição
+  // real de cada coluna no DOM em vez de calcular por CSS, então funciona igual não importa a
+  // largura de cada coluna ou quantas cabem na tela. zerada=true centraliza no meio (valores
+  // negativos descem, positivos sobem — caso do saldo); zerada=false parte da base (caso de uma
+  // série só positiva, como "nascimentos por mês").
+  _desenharLinha(elChart, valores, opts) {
+    opts = opts || {};
+    const wrap = elChart.querySelector('.grafico-vendas-anual');
+    if (!wrap || valores.length < 2) return;
+    const cols = Array.from(wrap.querySelectorAll('.grafico-vendas-col'));
+    const barrasRef = cols[0] && cols[0].querySelector('.grafico-vendas-barras');
+    if (!barrasRef) return;
+    const topRel = barrasRef.offsetTop;
+    const heightRel = barrasRef.offsetHeight;
+    const totalW = wrap.scrollWidth;
+    const pad = 8;
+
+    let pontosY;
+    if (opts.zerada) {
+      const maxAbs = Math.max(...valores.map(v => Math.abs(v)), 1);
+      pontosY = valores.map(v => heightRel / 2 - (v / maxAbs) * (heightRel / 2 - pad));
+    } else {
+      const max = Math.max(...valores, 1);
+      pontosY = valores.map(v => heightRel - pad - (v / max) * (heightRel - pad * 2));
+    }
+    const pontosX = cols.map(col => col.offsetLeft + col.offsetWidth / 2);
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'grafico-linha-overlay');
+    svg.setAttribute('width', totalW);
+    svg.setAttribute('height', heightRel);
+    svg.style.top = topRel + 'px';
+
+    if (opts.zerada) {
+      const zero = document.createElementNS(svgNS, 'line');
+      zero.setAttribute('x1', 0); zero.setAttribute('x2', totalW);
+      zero.setAttribute('y1', heightRel / 2); zero.setAttribute('y2', heightRel / 2);
+      zero.setAttribute('class', 'linha-zero');
+      svg.appendChild(zero);
+    } else if (opts.preencher !== false) {
+      const poly = document.createElementNS(svgNS, 'polygon');
+      const pts = pontosX.map((x, i) => x + ',' + pontosY[i]).join(' ');
+      poly.setAttribute('points', `${pontosX[0]},${heightRel} ${pts} ${pontosX[pontosX.length - 1]},${heightRel}`);
+      poly.setAttribute('class', 'linha-area');
+      svg.appendChild(poly);
+    }
+
+    const poly = document.createElementNS(svgNS, 'polyline');
+    poly.setAttribute('points', pontosX.map((x, i) => x + ',' + pontosY[i]).join(' '));
+    poly.setAttribute('class', opts.zerada ? 'linha-saldo-traco' : 'linha-traco');
+    svg.appendChild(poly);
+
+    pontosX.forEach((x, i) => {
+      const c = document.createElementNS(svgNS, 'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', pontosY[i]); c.setAttribute('r', 3.5);
+      c.setAttribute('class', opts.zerada ? 'linha-saldo-ponto' : 'linha-ponto');
+      svg.appendChild(c);
+    });
+
+    wrap.style.position = 'relative';
+    wrap.appendChild(svg);
+  },
+
+  // Gráfico de linha/área: uma série ao longo do tempo (ex: nascimentos por mês, gasto por
+  // ano) — reaproveita a mesma grade de colunas dos gráficos de barra (mesmo espaçamento,
+  // mesmo scroll horizontal), só que sem barra nenhuma: a "evolução" vira uma linha contínua,
+  // desenhada depois que a grade entra no DOM (ver _desenharLinha).
+  lineChart(titulo, entries, fmt, onPointClick) {
+    const idBase = 'linha_' + Math.random().toString(36).slice(2, 8);
+    if (!entries.length) {
+      return `<h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div>`;
+    }
+    setTimeout(() => {
+      const el = document.getElementById(idBase);
+      if (!el) return;
+      if (onPointClick) {
+        el.querySelectorAll('[data-ponto-idx]').forEach(it => {
+          it.addEventListener('click', () => onPointClick(entries[Number(it.dataset.pontoIdx)][0], Number(it.dataset.pontoIdx)));
+        });
+      }
+      this._desenharLinha(el, entries.map(([, v]) => Number(v) || 0), { zerada: false });
+    }, 0);
+
+    return `
+      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+      <div class="bar-chart" id="${idBase}">
+        <div class="grafico-vendas-anual">
+          ${entries.map(([label, val], i) => `
+            <div class="grafico-vendas-col" ${onPointClick ? `data-ponto-idx="${i}" style="cursor:pointer;"` : ''}>
+              <div class="grafico-vendas-valores"><span class="brl">${fmt ? fmt(val) : val}</span></div>
+              <div class="grafico-vendas-barras"></div>
+              <div class="grafico-vendas-ano">${Utils.escapeHtml(label)}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  },
+
+  // Gráfico de rosca (donut): composição de um total em partes (ex: rebanho por espécie,
+  // gasto por categoria) — mais direto que barras pra mostrar "fatia do todo", com o total no
+  // centro e a legenda já trazendo o percentual de cada parte.
+  donutChart(titulo, entries, fmt, onSliceClick) {
+    const idBase = 'donut_' + Math.random().toString(36).slice(2, 8);
+    const total = entries.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+    if (!entries.length || !total) {
+      return `<h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div>`;
+    }
+    const cores = ['var(--green-600)', 'var(--blue-600)', 'var(--orange-600)', 'var(--purple-600)', 'var(--red-600)', 'var(--brown-700)', 'var(--green-900)', '#a3c9ad'];
+    const raio = 54, espessura = 24;
+    const circunferencia = 2 * Math.PI * raio;
+    let acumulado = 0;
+    const fatias = entries.map(([label, val], i) => {
+      const fracao = (Number(val) || 0) / total;
+      const comprimento = Math.max(fracao * circunferencia, 0);
+      const dashoffset = -acumulado;
+      acumulado += comprimento;
+      return { label, val, fracao, comprimento, dashoffset, cor: cores[i % cores.length] };
+    });
+
+    if (onSliceClick) {
+      setTimeout(() => {
+        const el = document.getElementById(idBase);
+        if (!el) return;
+        el.querySelectorAll('[data-fatia-idx]').forEach(it => {
+          it.addEventListener('click', () => onSliceClick(entries[Number(it.dataset.fatiaIdx)][0]));
+        });
+      }, 0);
+    }
+
+    return `
+      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+      <div class="donut-chart" id="${idBase}">
+        <svg viewBox="0 0 128 128" class="donut-svg">
+          <circle cx="64" cy="64" r="${raio}" fill="none" stroke="var(--bg)" stroke-width="${espessura}"></circle>
+          ${fatias.map((f, i) => `
+            <circle cx="64" cy="64" r="${raio}" fill="none" stroke="${f.cor}" stroke-width="${espessura}"
+              stroke-dasharray="${f.comprimento.toFixed(1)} ${(circunferencia - f.comprimento).toFixed(1)}"
+              stroke-dashoffset="${f.dashoffset.toFixed(1)}"
+              transform="rotate(-90 64 64)"
+              ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
+              <title>${Utils.escapeHtml(f.label)}: ${fmt ? fmt(f.val) : f.val}</title>
+            </circle>`).join('')}
+          <text x="64" y="60" text-anchor="middle" class="donut-total-label">Total</text>
+          <text x="64" y="78" text-anchor="middle" class="donut-total-valor">${fmt ? fmt(total) : total}</text>
+        </svg>
+        <div class="donut-legenda">
+          ${fatias.map((f, i) => `
+            <div class="donut-legenda-item" ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
+              <span class="donut-dot" style="background:${f.cor}"></span>
+              <span class="donut-legenda-label">${Utils.escapeHtml(f.label)}</span>
+              <span class="donut-legenda-valor">${fmt ? fmt(f.val) : f.val} · ${(f.fracao * 100).toFixed(1)}%</span>
+            </div>`).join('')}
         </div>
       </div>`;
   },
@@ -295,13 +456,13 @@ const Relatorios = {
         <div class="stat-card"><div class="stat-label">IEP médio do rebanho</div><div class="stat-value">${iepMedioDias !== null ? (iepMedioDias / 30).toFixed(1) + ' meses' : '-'}</div></div>
       </div>
 
-      ${this.barChart('Rebanho por espécie', Object.entries(porEspecie).sort((a, b) => b[1] - a[1]), null, (esp) =>
+      ${this.donutChart('Rebanho por espécie', Object.entries(porEspecie).sort((a, b) => b[1] - a[1]), null, (esp) =>
         this.abrirDetalheLinha('Rebanho por espécie — ' + esp, ativos.filter(a => (a.especie || 'Sem espécie') === esp).map(linhaAnimal)))}
-      ${Object.keys(porCategoriaBovina).length ? this.barChart('Bovinos por categoria', Object.entries(porCategoriaBovina).sort((a, b) => b[1] - a[1]), null, (cat) =>
+      ${Object.keys(porCategoriaBovina).length ? this.donutChart('Bovinos por categoria', Object.entries(porCategoriaBovina).sort((a, b) => b[1] - a[1]), null, (cat) =>
         this.abrirDetalheLinha('Bovinos por categoria — ' + cat, ativos.filter(a => a.especie === 'Bovina' && (a.categoria || 'Sem categoria') === cat).map(linhaAnimal))) : ''}
       ${this.barChart('Rebanho por fazenda', Object.entries(porFazenda).sort((a, b) => b[1] - a[1]), null, (faz) =>
         this.abrirDetalheLinha('Rebanho por fazenda — ' + faz, ativos.filter(a => (a.fazenda || 'Sem fazenda') === faz).map(linhaAnimal)))}
-      ${this.barChart('Nascimentos por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), nascPorMes[m]]), null, (label, idx) => {
+      ${this.lineChart('Nascimentos por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), nascPorMes[m]]), null, (label, idx) => {
         const mesIso = meses[idx];
         this.abrirDetalheLinha('Nascimentos em ' + this.labelMes(mesIso), partos.filter(p => (p.data_parto || '').slice(0, 7) === mesIso).map(p => ({
           titulo: Rebanho.nomeBezerro(p),
@@ -429,15 +590,15 @@ const Relatorios = {
             };
           };
           return `
-            ${anosOrdenadosAsc.length > 1 ? this.barChart('Gasto por ano', anosOrdenadosAsc.map(a => [a, porAno[a]]), Utils.fmtMoeda, (ano) =>
+            ${anosOrdenadosAsc.length > 1 ? this.lineChart('Gasto por ano', anosOrdenadosAsc.map(a => [a, porAno[a]]), Utils.fmtMoeda, (ano) =>
               this.abrirDetalheLinha('Gasto por ano — ' + ano, compras.filter(c => ((c.data || '').slice(0, 4) || 'Sem data') === ano).map(linhaCompra))) : ''}
-            ${this.barChart('Gasto por centro de custo', Object.entries(porCentro).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
+            ${this.donutChart('Gasto por centro de custo', Object.entries(porCentro).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
               this.abrirDetalheLinha('Gasto por centro de custo — ' + faz, comprasFiltradas.filter(c => (c.fazenda || 'Sem centro de custo') === faz).map(linhaCompra)))}
             ${this.barChart('Top 10 fornecedores (valor comprado)', topFornecedores, Utils.fmtMoeda, (nome) =>
               this.abrirDetalheLinha('Compras — ' + nome, comprasFiltradas.filter(c => ((fornecedorById[c.fornecedor_id] && fornecedorById[c.fornecedor_id].nome) || '(sem fornecedor)') === nome).map(linhaCompra)))}
             ${this.barChart('Top 10 produtos (valor comprado)', topProdutosValor, Utils.fmtMoeda, (nome) =>
               this.abrirDetalheLinha('Compras do produto — ' + nome, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].nome) || '(sem produto)') === nome).map(linhaItemCompra)))}
-            ${topCategorias.length ? this.barChart('Gasto por categoria de produto', topCategorias, Utils.fmtMoeda, (cat) =>
+            ${topCategorias.length ? this.donutChart('Gasto por categoria de produto', topCategorias, Utils.fmtMoeda, (cat) =>
               this.abrirDetalheLinha('Gasto por categoria — ' + cat, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].categoria) || 'Sem categoria') === cat).map(linhaItemCompra))) : ''}
           `;
         })()}
@@ -615,17 +776,17 @@ const Relatorios = {
                   ]
                 }
               ]), (mesIso) => this.labelMes(mesIso))}
-            ${this.barChart('Receita por fazenda', Object.entries(receitaPorFazenda).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
+            ${this.donutChart('Receita por fazenda', Object.entries(receitaPorFazenda).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
               this.abrirDetalheLinha('Receita por fazenda — ' + faz, [
                 ...producaoP.filter(r => (r.fazenda || 'Sem fazenda') === faz).map(linhaProducao),
                 ...vendasP.filter(r => (r.fazenda || 'Sem fazenda') === faz).map(linhaVenda)
               ]))}
-            ${this.barChart('Despesa por fazenda', Object.entries(despesaPorFazenda).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
+            ${this.donutChart('Despesa por fazenda', Object.entries(despesaPorFazenda).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
               this.abrirDetalheLinha('Despesa por fazenda — ' + faz, [
                 ...comprasP.filter(r => (r.fazenda || 'Sem fazenda') === faz).map(linhaCompraFin),
                 ...despesasP.filter(r => (r.fazenda || 'Sem fazenda') === faz).map(linhaDespesaFin)
               ]))}
-            ${topCategoriasDespesa.length ? this.barChart('Despesa por categoria', topCategoriasDespesa, Utils.fmtMoeda, (cat) =>
+            ${topCategoriasDespesa.length ? this.donutChart('Despesa por categoria', topCategoriasDespesa, Utils.fmtMoeda, (cat) =>
               this.abrirDetalheLinha('Despesa por categoria — ' + cat, [
                 ...despesasP.filter(d => (d.categoria || 'Sem categoria') === cat).map(linhaDespesaFin),
                 ...itensCompra.filter(i => idsComprasP.has(i.compra_id) && ((produtoById[i.produto_id] && produtoById[i.produto_id].categoria) || 'Sem categoria') === cat).map(linhaItemCompraFin)
