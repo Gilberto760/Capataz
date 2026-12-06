@@ -244,6 +244,10 @@ const Relatorios = {
     opts = opts || {};
     const wrap = elChart.querySelector('.grafico-vendas-anual');
     if (!wrap || valores.length < 2) return;
+    // Precisa virar o offsetParent ANTES de medir offsetTop/offsetLeft das colunas — senão a
+    // medida sai relativa a um ancestral posicionado lá em cima na página (ex: o <body>), bem
+    // longe da posição real do gráfico, e a linha aparece desenhada fora do lugar.
+    wrap.style.position = 'relative';
     const cols = Array.from(wrap.querySelectorAll('.grafico-vendas-col'));
     const barrasRef = cols[0] && cols[0].querySelector('.grafico-vendas-barras');
     if (!barrasRef) return;
@@ -295,7 +299,6 @@ const Relatorios = {
       svg.appendChild(c);
     });
 
-    wrap.style.position = 'relative';
     wrap.appendChild(svg);
   },
 
