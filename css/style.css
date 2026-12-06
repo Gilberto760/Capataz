@@ -314,6 +314,14 @@ body {
 .linha-zero { stroke: var(--border); stroke-dasharray: 3 3; }
 .legenda-dot.linha-saldo { background: var(--blue-600); }
 
+/* ---------- Grade de 2 colunas pros gráficos dos Relatórios (menos rolagem em telas largas) ---------- */
+.charts-grid { display:grid; grid-template-columns: 1fr; gap:4px 20px; align-items:start; }
+@media (min-width:860px) {
+  .charts-grid { grid-template-columns: 1fr 1fr; }
+}
+.chart-card { min-width:0; } /* sem isso, o scroll horizontal interno de um gráfico (ex: muitos anos) empurra a coluna da grade pra mais larga em vez de rolar */
+.chart-card-full { grid-column: 1 / -1; }
+
 /* Gráfico de rosca (composição de um total em partes) — ver Relatorios.donutChart. */
 .donut-chart { display:flex; flex-wrap:wrap; align-items:center; gap:20px; padding:4px 0; }
 .donut-svg { width:150px; height:150px; flex-shrink:0; }

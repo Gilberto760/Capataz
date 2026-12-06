@@ -63,14 +63,16 @@ const Relatorios = {
       }, 0);
     }
     return `
-      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
-      <div class="bar-chart" id="${idBase}">
-        ${entries.length ? entries.map(([label, val], i) => `
-          <div class="bar-row" ${onBarClick ? `data-bar-idx="${i}" style="cursor:pointer;"` : ''}>
-            <div class="bar-label">${Utils.escapeHtml(label)}</div>
-            <div class="bar-track"><div class="bar-fill" style="width:${(Number(val) / max * 100).toFixed(1)}%"></div></div>
-            <div class="bar-value">${fmt ? fmt(val) : val}</div>
-          </div>`).join('') : '<div class="empty-state">Sem dados ainda.</div>'}
+      <div class="chart-card">
+        <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+        <div class="bar-chart" id="${idBase}">
+          ${entries.length ? entries.map(([label, val], i) => `
+            <div class="bar-row" ${onBarClick ? `data-bar-idx="${i}" style="cursor:pointer;"` : ''}>
+              <div class="bar-label">${Utils.escapeHtml(label)}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${(Number(val) / max * 100).toFixed(1)}%"></div></div>
+              <div class="bar-value">${fmt ? fmt(val) : val}</div>
+            </div>`).join('') : '<div class="empty-state">Sem dados ainda.</div>'}
+        </div>
       </div>`;
   },
 
@@ -136,7 +138,7 @@ const Relatorios = {
     const anos = Object.keys(porAno).sort();
     const idBase = 'graficoVendas_' + Math.random().toString(36).slice(2, 8);
     if (!anos.length) {
-      return `<h3 class="section-title">Evolução das vendas (R$ e US$)</h3><div class="bar-chart"><div class="empty-state">Nenhuma venda lançada ainda.</div></div>`;
+      return `<div class="chart-card"><h3 class="section-title">Evolução das vendas (R$ e US$)</h3><div class="bar-chart"><div class="empty-state">Nenhuma venda lançada ainda.</div></div></div>`;
     }
     const maxBrl = Math.max(...anos.map(a => porAno[a].brl), 1);
     const maxUsd = Math.max(...anos.map(a => porAno[a].usd), 1);
@@ -159,25 +161,27 @@ const Relatorios = {
     }, 0);
 
     return `
-      <h3 class="section-title">Evolução das vendas (R$ e US$)</h3>
-      <div class="bar-chart" id="${idBase}">
-        <div class="grafico-vendas-legenda">
-          <span><span class="legenda-dot brl"></span>Reais (R$)</span>
-          <span><span class="legenda-dot usd"></span>Dólares (US$)</span>
-        </div>
-        <div class="grafico-vendas-anual">
-          ${anos.map(a => `
-            <div class="grafico-vendas-col ${anoDestaque && a === anoDestaque ? 'selecionado' : ''}" data-ano-venda="${a}">
-              <div class="grafico-vendas-valores">
-                <span class="brl">${Utils.fmtMoeda(porAno[a].brl)}</span>
-                ${porAno[a].temUsd ? `<span class="usd">US$ ${Utils.fmtNum(porAno[a].usd, 0)}</span>` : ''}
-              </div>
-              <div class="grafico-vendas-barras">
-                <div class="grafico-vendas-barra brl" style="height:${(porAno[a].brl / maxBrl * 100).toFixed(1)}%"></div>
-                <div class="grafico-vendas-barra usd" style="height:${porAno[a].temUsd ? (porAno[a].usd / maxUsd * 100).toFixed(1) : 0}%"></div>
-              </div>
-              <div class="grafico-vendas-ano">${a}</div>
-            </div>`).join('')}
+      <div class="chart-card chart-card-full">
+        <h3 class="section-title">Evolução das vendas (R$ e US$)</h3>
+        <div class="bar-chart" id="${idBase}">
+          <div class="grafico-vendas-legenda">
+            <span><span class="legenda-dot brl"></span>Reais (R$)</span>
+            <span><span class="legenda-dot usd"></span>Dólares (US$)</span>
+          </div>
+          <div class="grafico-vendas-anual">
+            ${anos.map(a => `
+              <div class="grafico-vendas-col ${anoDestaque && a === anoDestaque ? 'selecionado' : ''}" data-ano-venda="${a}">
+                <div class="grafico-vendas-valores">
+                  <span class="brl">${Utils.fmtMoeda(porAno[a].brl)}</span>
+                  ${porAno[a].temUsd ? `<span class="usd">US$ ${Utils.fmtNum(porAno[a].usd, 0)}</span>` : ''}
+                </div>
+                <div class="grafico-vendas-barras">
+                  <div class="grafico-vendas-barra brl" style="height:${(porAno[a].brl / maxBrl * 100).toFixed(1)}%"></div>
+                  <div class="grafico-vendas-barra usd" style="height:${porAno[a].temUsd ? (porAno[a].usd / maxUsd * 100).toFixed(1) : 0}%"></div>
+                </div>
+                <div class="grafico-vendas-ano">${a}</div>
+              </div>`).join('')}
+          </div>
         </div>
       </div>`;
   },
@@ -206,30 +210,32 @@ const Relatorios = {
     }, 0);
 
     return `
-      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
-      <div class="bar-chart" id="${idBase}">
-        <div class="grafico-vendas-legenda">
-          <span><span class="legenda-dot receita"></span>Receita</span>
-          <span><span class="legenda-dot despesa"></span>Despesa</span>
-          <span><span class="legenda-dot linha-saldo"></span>Saldo</span>
-        </div>
-        <div class="grafico-vendas-anual">
-          ${chaves.map(c => {
-            const receita = receitaPorChave[c] || 0;
-            const despesa = despesaPorChave[c] || 0;
-            const saldo = receita - despesa;
-            return `
-            <div class="grafico-vendas-col ${chaveDestaque && c === chaveDestaque ? 'selecionado' : ''}" ${onColClick ? `data-chave-rxd="${c}"` : ''}>
-              <div class="grafico-vendas-valores">
-                <span class="saldo ${saldo >= 0 ? 'pos' : 'neg'}">${Utils.fmtMoeda(saldo)}</span>
-              </div>
-              <div class="grafico-vendas-barras">
-                <div class="grafico-vendas-barra receita" style="height:${(receita / max * 100).toFixed(1)}%" title="Receita: ${Utils.fmtMoeda(receita)}"></div>
-                <div class="grafico-vendas-barra despesa" style="height:${(despesa / max * 100).toFixed(1)}%" title="Despesa: ${Utils.fmtMoeda(despesa)}"></div>
-              </div>
-              <div class="grafico-vendas-ano">${Utils.escapeHtml(labelFn ? labelFn(c) : c)}</div>
-            </div>`;
-          }).join('')}
+      <div class="chart-card chart-card-full">
+        <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+        <div class="bar-chart" id="${idBase}">
+          <div class="grafico-vendas-legenda">
+            <span><span class="legenda-dot receita"></span>Receita</span>
+            <span><span class="legenda-dot despesa"></span>Despesa</span>
+            <span><span class="legenda-dot linha-saldo"></span>Saldo</span>
+          </div>
+          <div class="grafico-vendas-anual">
+            ${chaves.map(c => {
+              const receita = receitaPorChave[c] || 0;
+              const despesa = despesaPorChave[c] || 0;
+              const saldo = receita - despesa;
+              return `
+              <div class="grafico-vendas-col ${chaveDestaque && c === chaveDestaque ? 'selecionado' : ''}" ${onColClick ? `data-chave-rxd="${c}"` : ''}>
+                <div class="grafico-vendas-valores">
+                  <span class="saldo ${saldo >= 0 ? 'pos' : 'neg'}">${Utils.fmtMoeda(saldo)}</span>
+                </div>
+                <div class="grafico-vendas-barras">
+                  <div class="grafico-vendas-barra receita" style="height:${(receita / max * 100).toFixed(1)}%" title="Receita: ${Utils.fmtMoeda(receita)}"></div>
+                  <div class="grafico-vendas-barra despesa" style="height:${(despesa / max * 100).toFixed(1)}%" title="Despesa: ${Utils.fmtMoeda(despesa)}"></div>
+                </div>
+                <div class="grafico-vendas-ano">${Utils.escapeHtml(labelFn ? labelFn(c) : c)}</div>
+              </div>`;
+            }).join('')}
+          </div>
         </div>
       </div>`;
   },
@@ -309,7 +315,7 @@ const Relatorios = {
   lineChart(titulo, entries, fmt, onPointClick) {
     const idBase = 'linha_' + Math.random().toString(36).slice(2, 8);
     if (!entries.length) {
-      return `<h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div>`;
+      return `<div class="chart-card"><h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div></div>`;
     }
     setTimeout(() => {
       const el = document.getElementById(idBase);
@@ -323,15 +329,17 @@ const Relatorios = {
     }, 0);
 
     return `
-      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
-      <div class="bar-chart" id="${idBase}">
-        <div class="grafico-vendas-anual">
-          ${entries.map(([label, val], i) => `
-            <div class="grafico-vendas-col" ${onPointClick ? `data-ponto-idx="${i}" style="cursor:pointer;"` : ''}>
-              <div class="grafico-vendas-valores"><span class="brl">${fmt ? fmt(val) : val}</span></div>
-              <div class="grafico-vendas-barras"></div>
-              <div class="grafico-vendas-ano">${Utils.escapeHtml(label)}</div>
-            </div>`).join('')}
+      <div class="chart-card">
+        <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+        <div class="bar-chart" id="${idBase}">
+          <div class="grafico-vendas-anual">
+            ${entries.map(([label, val], i) => `
+              <div class="grafico-vendas-col" ${onPointClick ? `data-ponto-idx="${i}" style="cursor:pointer;"` : ''}>
+                <div class="grafico-vendas-valores"><span class="brl">${fmt ? fmt(val) : val}</span></div>
+                <div class="grafico-vendas-barras"></div>
+                <div class="grafico-vendas-ano">${Utils.escapeHtml(label)}</div>
+              </div>`).join('')}
+          </div>
         </div>
       </div>`;
   },
@@ -343,7 +351,7 @@ const Relatorios = {
     const idBase = 'donut_' + Math.random().toString(36).slice(2, 8);
     const total = entries.reduce((s, [, v]) => s + (Number(v) || 0), 0);
     if (!entries.length || !total) {
-      return `<h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div>`;
+      return `<div class="chart-card"><h3 class="section-title">${Utils.escapeHtml(titulo)}</h3><div class="bar-chart"><div class="empty-state">Sem dados ainda.</div></div></div>`;
     }
     const cores = ['var(--green-600)', 'var(--blue-600)', 'var(--orange-600)', 'var(--purple-600)', 'var(--red-600)', 'var(--brown-700)', 'var(--green-900)', '#a3c9ad'];
     const raio = 54, espessura = 24;
@@ -368,28 +376,30 @@ const Relatorios = {
     }
 
     return `
-      <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
-      <div class="donut-chart" id="${idBase}">
-        <svg viewBox="0 0 128 128" class="donut-svg">
-          <circle cx="64" cy="64" r="${raio}" fill="none" stroke="var(--bg)" stroke-width="${espessura}"></circle>
-          ${fatias.map((f, i) => `
-            <circle cx="64" cy="64" r="${raio}" fill="none" stroke="${f.cor}" stroke-width="${espessura}"
-              stroke-dasharray="${f.comprimento.toFixed(1)} ${(circunferencia - f.comprimento).toFixed(1)}"
-              stroke-dashoffset="${f.dashoffset.toFixed(1)}"
-              transform="rotate(-90 64 64)"
-              ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
-              <title>${Utils.escapeHtml(f.label)}: ${fmt ? fmt(f.val) : f.val}</title>
-            </circle>`).join('')}
-          <text x="64" y="60" text-anchor="middle" class="donut-total-label">Total</text>
-          <text x="64" y="78" text-anchor="middle" class="donut-total-valor">${fmt ? fmt(total) : total}</text>
-        </svg>
-        <div class="donut-legenda">
-          ${fatias.map((f, i) => `
-            <div class="donut-legenda-item" ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
-              <span class="donut-dot" style="background:${f.cor}"></span>
-              <span class="donut-legenda-label">${Utils.escapeHtml(f.label)}</span>
-              <span class="donut-legenda-valor">${fmt ? fmt(f.val) : f.val} · ${(f.fracao * 100).toFixed(1)}%</span>
-            </div>`).join('')}
+      <div class="chart-card">
+        <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
+        <div class="donut-chart" id="${idBase}">
+          <svg viewBox="0 0 128 128" class="donut-svg">
+            <circle cx="64" cy="64" r="${raio}" fill="none" stroke="var(--bg)" stroke-width="${espessura}"></circle>
+            ${fatias.map((f, i) => `
+              <circle cx="64" cy="64" r="${raio}" fill="none" stroke="${f.cor}" stroke-width="${espessura}"
+                stroke-dasharray="${f.comprimento.toFixed(1)} ${(circunferencia - f.comprimento).toFixed(1)}"
+                stroke-dashoffset="${f.dashoffset.toFixed(1)}"
+                transform="rotate(-90 64 64)"
+                ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
+                <title>${Utils.escapeHtml(f.label)}: ${fmt ? fmt(f.val) : f.val}</title>
+              </circle>`).join('')}
+            <text x="64" y="60" text-anchor="middle" class="donut-total-label">Total</text>
+            <text x="64" y="78" text-anchor="middle" class="donut-total-valor">${fmt ? fmt(total) : total}</text>
+          </svg>
+          <div class="donut-legenda">
+            ${fatias.map((f, i) => `
+              <div class="donut-legenda-item" ${onSliceClick ? `data-fatia-idx="${i}" style="cursor:pointer;"` : ''}>
+                <span class="donut-dot" style="background:${f.cor}"></span>
+                <span class="donut-legenda-label">${Utils.escapeHtml(f.label)}</span>
+                <span class="donut-legenda-valor">${fmt ? fmt(f.val) : f.val} · ${(f.fracao * 100).toFixed(1)}%</span>
+              </div>`).join('')}
+          </div>
         </div>
       </div>`;
   },
@@ -459,30 +469,32 @@ const Relatorios = {
         <div class="stat-card"><div class="stat-label">IEP médio do rebanho</div><div class="stat-value">${iepMedioDias !== null ? (iepMedioDias / 30).toFixed(1) + ' meses' : '-'}</div></div>
       </div>
 
-      ${this.donutChart('Rebanho por espécie', Object.entries(porEspecie).sort((a, b) => b[1] - a[1]), null, (esp) =>
-        this.abrirDetalheLinha('Rebanho por espécie — ' + esp, ativos.filter(a => (a.especie || 'Sem espécie') === esp).map(linhaAnimal)))}
-      ${Object.keys(porCategoriaBovina).length ? this.donutChart('Bovinos por categoria', Object.entries(porCategoriaBovina).sort((a, b) => b[1] - a[1]), null, (cat) =>
-        this.abrirDetalheLinha('Bovinos por categoria — ' + cat, ativos.filter(a => a.especie === 'Bovina' && (a.categoria || 'Sem categoria') === cat).map(linhaAnimal))) : ''}
-      ${this.barChart('Rebanho por fazenda', Object.entries(porFazenda).sort((a, b) => b[1] - a[1]), null, (faz) =>
-        this.abrirDetalheLinha('Rebanho por fazenda — ' + faz, ativos.filter(a => (a.fazenda || 'Sem fazenda') === faz).map(linhaAnimal)))}
-      ${this.lineChart('Nascimentos por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), nascPorMes[m]]), null, (label, idx) => {
-        const mesIso = meses[idx];
-        this.abrirDetalheLinha('Nascimentos em ' + this.labelMes(mesIso), partos.filter(p => (p.data_parto || '').slice(0, 7) === mesIso).map(p => ({
-          titulo: Rebanho.nomeBezerro(p),
-          sub: 'Mãe: ' + Rebanho.nomeAnimal(p.mae_id),
-          data: p.data_parto,
-          valorFmt: p.sexo_bezerro || '-',
-          onAbrir: () => Rebanho.abrirFormParto(p)
-        })));
-      })}
-      ${Object.keys(motivosSaida).length ? this.barChart('Saídas do rebanho por motivo (12 meses)', Object.entries(motivosSaida).sort((a, b) => b[1] - a[1]), null, (motivo) =>
-        this.abrirDetalheLinha('Saídas por motivo — ' + motivo, movs.filter(m => m.tipo === 'Saída' && m.data >= ha12m && (m.motivo || 'Outro') === motivo).map(m => ({
-          titulo: Rebanho.nomeAnimal(m.animal_id),
-          sub: m.motivo || 'Outro',
-          data: m.data,
-          valorFmt: m.tipo,
-          onAbrir: () => Rebanho.abrirFormMovimentacao(m)
-        })))) : ''}
+      <div class="charts-grid">
+        ${this.donutChart('Rebanho por espécie', Object.entries(porEspecie).sort((a, b) => b[1] - a[1]), null, (esp) =>
+          this.abrirDetalheLinha('Rebanho por espécie — ' + esp, ativos.filter(a => (a.especie || 'Sem espécie') === esp).map(linhaAnimal)))}
+        ${Object.keys(porCategoriaBovina).length ? this.donutChart('Bovinos por categoria', Object.entries(porCategoriaBovina).sort((a, b) => b[1] - a[1]), null, (cat) =>
+          this.abrirDetalheLinha('Bovinos por categoria — ' + cat, ativos.filter(a => a.especie === 'Bovina' && (a.categoria || 'Sem categoria') === cat).map(linhaAnimal))) : ''}
+        ${this.barChart('Rebanho por fazenda', Object.entries(porFazenda).sort((a, b) => b[1] - a[1]), null, (faz) =>
+          this.abrirDetalheLinha('Rebanho por fazenda — ' + faz, ativos.filter(a => (a.fazenda || 'Sem fazenda') === faz).map(linhaAnimal)))}
+        ${this.lineChart('Nascimentos por mês (últimos 12 meses)', meses.map(m => [this.labelMes(m), nascPorMes[m]]), null, (label, idx) => {
+          const mesIso = meses[idx];
+          this.abrirDetalheLinha('Nascimentos em ' + this.labelMes(mesIso), partos.filter(p => (p.data_parto || '').slice(0, 7) === mesIso).map(p => ({
+            titulo: Rebanho.nomeBezerro(p),
+            sub: 'Mãe: ' + Rebanho.nomeAnimal(p.mae_id),
+            data: p.data_parto,
+            valorFmt: p.sexo_bezerro || '-',
+            onAbrir: () => Rebanho.abrirFormParto(p)
+          })));
+        })}
+        ${Object.keys(motivosSaida).length ? this.barChart('Saídas do rebanho por motivo (12 meses)', Object.entries(motivosSaida).sort((a, b) => b[1] - a[1]), null, (motivo) =>
+          this.abrirDetalheLinha('Saídas por motivo — ' + motivo, movs.filter(m => m.tipo === 'Saída' && m.data >= ha12m && (m.motivo || 'Outro') === motivo).map(m => ({
+            titulo: Rebanho.nomeAnimal(m.animal_id),
+            sub: m.motivo || 'Outro',
+            data: m.data,
+            valorFmt: m.tipo,
+            onAbrir: () => Rebanho.abrirFormMovimentacao(m)
+          })))) : ''}
+      </div>
 
       <div class="toolbar"><div></div><button class="btn btn-ghost" id="btnExportarRebanhoCsv">Exportar rebanho (CSV)</button></div>
     `;
@@ -593,16 +605,18 @@ const Relatorios = {
             };
           };
           return `
-            ${anosOrdenadosAsc.length > 1 ? this.lineChart('Gasto por ano', anosOrdenadosAsc.map(a => [a, porAno[a]]), Utils.fmtMoeda, (ano) =>
-              this.abrirDetalheLinha('Gasto por ano — ' + ano, compras.filter(c => ((c.data || '').slice(0, 4) || 'Sem data') === ano).map(linhaCompra))) : ''}
-            ${this.donutChart('Gasto por centro de custo', Object.entries(porCentro).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
-              this.abrirDetalheLinha('Gasto por centro de custo — ' + faz, comprasFiltradas.filter(c => (c.fazenda || 'Sem centro de custo') === faz).map(linhaCompra)))}
-            ${this.barChart('Top 10 fornecedores (valor comprado)', topFornecedores, Utils.fmtMoeda, (nome) =>
-              this.abrirDetalheLinha('Compras — ' + nome, comprasFiltradas.filter(c => ((fornecedorById[c.fornecedor_id] && fornecedorById[c.fornecedor_id].nome) || '(sem fornecedor)') === nome).map(linhaCompra)))}
-            ${this.barChart('Top 10 produtos (valor comprado)', topProdutosValor, Utils.fmtMoeda, (nome) =>
-              this.abrirDetalheLinha('Compras do produto — ' + nome, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].nome) || '(sem produto)') === nome).map(linhaItemCompra)))}
-            ${topCategorias.length ? this.donutChart('Gasto por categoria de produto', topCategorias, Utils.fmtMoeda, (cat) =>
-              this.abrirDetalheLinha('Gasto por categoria — ' + cat, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].categoria) || 'Sem categoria') === cat).map(linhaItemCompra))) : ''}
+            <div class="charts-grid">
+              ${anosOrdenadosAsc.length > 1 ? this.lineChart('Gasto por ano', anosOrdenadosAsc.map(a => [a, porAno[a]]), Utils.fmtMoeda, (ano) =>
+                this.abrirDetalheLinha('Gasto por ano — ' + ano, compras.filter(c => ((c.data || '').slice(0, 4) || 'Sem data') === ano).map(linhaCompra))) : ''}
+              ${this.donutChart('Gasto por centro de custo', Object.entries(porCentro).sort((a, b) => b[1] - a[1]), Utils.fmtMoeda, (faz) =>
+                this.abrirDetalheLinha('Gasto por centro de custo — ' + faz, comprasFiltradas.filter(c => (c.fazenda || 'Sem centro de custo') === faz).map(linhaCompra)))}
+              ${this.barChart('Top 10 fornecedores (valor comprado)', topFornecedores, Utils.fmtMoeda, (nome) =>
+                this.abrirDetalheLinha('Compras — ' + nome, comprasFiltradas.filter(c => ((fornecedorById[c.fornecedor_id] && fornecedorById[c.fornecedor_id].nome) || '(sem fornecedor)') === nome).map(linhaCompra)))}
+              ${this.barChart('Top 10 produtos (valor comprado)', topProdutosValor, Utils.fmtMoeda, (nome) =>
+                this.abrirDetalheLinha('Compras do produto — ' + nome, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].nome) || '(sem produto)') === nome).map(linhaItemCompra)))}
+              ${topCategorias.length ? this.donutChart('Gasto por categoria de produto', topCategorias, Utils.fmtMoeda, (cat) =>
+                this.abrirDetalheLinha('Gasto por categoria — ' + cat, itensFiltrados.filter(i => ((produtoById[i.produto_id] && produtoById[i.produto_id].categoria) || 'Sem categoria') === cat).map(linhaItemCompra))) : ''}
+            </div>
           `;
         })()}
 
@@ -740,6 +754,7 @@ const Relatorios = {
           };
 
           return `
+            <div class="charts-grid">
             ${anosAsc.length > 1 ? this.graficoReceitaDespesaSaldo('Receita, despesa e saldo por ano', anosAsc, receitaPorAno, despesaPorAno, (ano) =>
               this.abrirDetalheAgrupado('Receita e despesa em ' + ano, [
                 {
@@ -794,6 +809,7 @@ const Relatorios = {
                 ...despesasP.filter(d => (d.categoria || 'Sem categoria') === cat).map(linhaDespesaFin),
                 ...itensCompra.filter(i => idsComprasP.has(i.compra_id) && ((produtoById[i.produto_id] && produtoById[i.produto_id].categoria) || 'Sem categoria') === cat).map(linhaItemCompraFin)
               ])) : ''}
+            </div>
           `;
         })()}
 
