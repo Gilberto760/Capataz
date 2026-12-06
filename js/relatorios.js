@@ -375,11 +375,20 @@ const Relatorios = {
       }, 0);
     }
 
+    // O valor total escrito no centro precisa caber no "buraco" da rosca (diâmetro = 2 ×
+    // raio interno) — um total em R$ formatado (ex: "R$ 4.259.915,10") é bem mais largo que uma
+    // contagem simples (ex: "25"), então a fonte encolhe quando o texto não cabe no espaço
+    // disponível, em vez de vazar por cima do anel colorido.
+    const totalFmt = fmt ? fmt(total) : String(total);
+    const larguraDisponivel = (raio - espessura / 2) * 2 * 0.82;
+    const larguraEstimada = totalFmt.length * 7.5;
+    const fonteValor = larguraEstimada > larguraDisponivel ? Math.max(7, 13 * (larguraDisponivel / larguraEstimada)) : 13;
+
     return `
       <div class="chart-card">
         <h3 class="section-title">${Utils.escapeHtml(titulo)}</h3>
-        <div class="donut-chart" id="${idBase}">
-          <svg viewBox="0 0 128 128" class="donut-svg">
+        <div class="bar-chart donut-chart" id="${idBase}">
+          <svg viewBox="-6 -6 140 140" class="donut-svg">
             <circle cx="64" cy="64" r="${raio}" fill="none" stroke="var(--bg)" stroke-width="${espessura}"></circle>
             ${fatias.map((f, i) => `
               <circle cx="64" cy="64" r="${raio}" fill="none" stroke="${f.cor}" stroke-width="${espessura}"
@@ -390,7 +399,7 @@ const Relatorios = {
                 <title>${Utils.escapeHtml(f.label)}: ${fmt ? fmt(f.val) : f.val}</title>
               </circle>`).join('')}
             <text x="64" y="60" text-anchor="middle" class="donut-total-label">Total</text>
-            <text x="64" y="78" text-anchor="middle" class="donut-total-valor">${fmt ? fmt(total) : total}</text>
+            <text x="64" y="78" text-anchor="middle" class="donut-total-valor" style="font-size:${fonteValor.toFixed(1)}px">${Utils.escapeHtml(totalFmt)}</text>
           </svg>
           <div class="donut-legenda">
             ${fatias.map((f, i) => `
