@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capataz-v135';
+const CACHE_NAME = 'capataz-v136';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -42,6 +42,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Só o "casco" do app (HTML/CSS/JS daqui) passa por cache-first. Qualquer outra origem —
+  // em especial a API do Supabase — vai direto pra rede: cachear essas respostas faria o app
+  // mostrar dados antigos pra sempre, já que a mesma URL nunca muda e o cache nunca expira.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
