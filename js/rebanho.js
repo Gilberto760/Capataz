@@ -747,20 +747,103 @@ const Rebanho = {
   },
 
   /* ---------- MOVIMENTAÇÕES ---------- */
+  _estadoMov: null,
+
   renderMovimentacoes(container) {
-    const regs = Api.list('mov_rebanho').sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    if (!this._estadoMov) this._estadoMov = { anos: new Set(), meses: new Set() };
+    const estado = this._estadoMov;
+    const anosAbertos = estado.anos;
+    const mesesAbertos = estado.meses;
+    const nomesMes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
     container.innerHTML = `
       <div class="toolbar"><div></div><button class="btn btn-primary" id="btnNovaMov">+ Nova movimentação</button></div>
       <div id="listaMov"></div>`;
     container.querySelector('#btnNovaMov').addEventListener('click', () => this.abrirFormMovimentacao(null));
-    UI.renderList(container.querySelector('#listaMov'), {
-      data: regs,
-      emptyText: 'Nenhuma movimentação registrada ainda.',
-      onCardClick: (r) => this.abrirFormMovimentacao(r),
-      renderCard: (r) => `
-        <div class="rec-title">${Utils.escapeHtml(this.nomeAnimal(r.animal_id))} ${UI.badge(r.tipo, r.tipo === 'Entrada' ? 'green' : 'orange')} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
-        <div class="rec-row"><span>${Utils.fmtData(r.data)}</span><span>${Utils.escapeHtml(r.motivo || '-')}</span><span>${Utils.escapeHtml(r.fazenda || '-')}</span></div>`
-    });
+
+    const renderCard = (r) => `
+      <div class="rec-title">${Utils.escapeHtml(this.nomeAnimal(r.animal_id))} ${UI.badge(r.tipo, r.tipo === 'Entrada' ? 'green' : 'orange')} ${r._pendente ? UI.badge('Pendente', 'orange') : ''}</div>
+      <div class="rec-row"><span>${Utils.fmtData(r.data)}</span><span>${Utils.escapeHtml(r.motivo || '-')}</span><span>${Utils.escapeHtml(r.fazenda || '-')}</span></div>`;
+
+    const desenhar = () => {
+      const regs = Api.list('mov_rebanho').sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+      const raiz = container.querySelector('#listaMov');
+      if (!regs.length) {
+        raiz.innerHTML = `<div class="empty-state">Nenhuma movimentação registrada ainda.</div>`;
+        return;
+      }
+
+      const porAno = {};
+      regs.forEach(r => {
+        const ano = (r.data || '').slice(0, 4) || 'Sem data';
+        (porAno[ano] = porAno[ano] || []).push(r);
+      });
+      const anosOrdenados = Object.keys(porAno).sort((a, b) => b.localeCompare(a));
+
+      raiz.innerHTML = anosOrdenados.map(ano => {
+        const doAno = porAno[ano];
+        const anoAberto = anosAbertos.has(ano);
+        let html = `
+          <div class="rec-card" data-toggle-ano="${Utils.escapeHtml(ano)}" style="cursor:pointer;">
+            <div class="rec-title">${anoAberto ? '▾' : '▸'} Ano ${Utils.escapeHtml(ano)}</div>
+            <div class="rec-row"><span>${doAno.length} movimentação(ões)</span></div>
+          </div>`;
+
+        if (anoAberto) {
+          const porMes = {};
+          doAno.forEach(r => {
+            const mes = (r.data || '').slice(5, 7) || '00';
+            (porMes[mes] = porMes[mes] || []).push(r);
+          });
+          const mesesOrdenados = Object.keys(porMes).sort((a, b) => b.localeCompare(a));
+          html += mesesOrdenados.map(mes => {
+            const doMes = porMes[mes];
+            const chave = ano + '||' + mes;
+            const mesAberto = mesesAbertos.has(chave);
+            const rotuloMes = mes === '00' ? 'Sem data' : (nomesMes[Number(mes) - 1] || mes);
+            let h = `
+              <div class="rec-card" data-toggle-mes="${Utils.escapeHtml(chave)}" style="cursor:pointer;margin-left:16px;background:var(--bg);">
+                <div class="rec-title" style="font-size:13px;">${mesAberto ? '▾' : '▸'} ${Utils.escapeHtml(rotuloMes)}/${Utils.escapeHtml(ano)}</div>
+                <div class="rec-row"><span>${doMes.length} movimentação(ões)</span></div>
+              </div>`;
+            if (mesAberto) h += `<div id="grupoMov_${Utils.escapeHtml(chave)}" style="margin-left:16px;"></div>`;
+            return h;
+          }).join('');
+        }
+        return html;
+      }).join('');
+
+      anosOrdenados.forEach(ano => {
+        if (!anosAbertos.has(ano)) return;
+        const doAno = porAno[ano];
+        const porMes = {};
+        doAno.forEach(r => { const mes = (r.data || '').slice(5, 7) || '00'; (porMes[mes] = porMes[mes] || []).push(r); });
+        Object.keys(porMes).forEach(mes => {
+          const chave = ano + '||' + mes;
+          if (!mesesAbertos.has(chave)) return;
+          const alvo = document.getElementById(`grupoMov_${chave}`);
+          if (alvo) UI.renderList(alvo, { data: porMes[mes], onCardClick: (r) => this.abrirFormMovimentacao(r), renderCard });
+        });
+      });
+
+      raiz.querySelectorAll('[data-toggle-ano]').forEach(el => {
+        el.addEventListener('click', () => {
+          const ano = el.dataset.toggleAno;
+          if (anosAbertos.has(ano)) anosAbertos.delete(ano); else anosAbertos.add(ano);
+          desenhar();
+        });
+      });
+      raiz.querySelectorAll('[data-toggle-mes]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const chave = el.dataset.toggleMes;
+          if (mesesAbertos.has(chave)) mesesAbertos.delete(chave); else mesesAbertos.add(chave);
+          desenhar();
+        });
+      });
+    };
+
+    desenhar();
   },
 
   abrirFormMovimentacao(reg) {
