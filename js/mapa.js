@@ -720,9 +720,12 @@ const Mapa = {
       .sort((a, b) => (b.data_entrada || '').localeCompare(a.data_entrada || ''));
 
     const render = () => {
-      const linhas = ocupacoes.length ? ocupacoes.map(o => {
+      // Lista vem da mais recente pra mais antiga — o descanso entre duas passagens é o intervalo
+      // entre a saída da mais antiga das duas e a entrada da mais recente (só dá pra calcular
+      // quando a mais antiga já tem data_saida registrada).
+      const linhas = ocupacoes.length ? ocupacoes.map((o, i) => {
         const dias = Utils.diasEntre(o.data_entrada, o.data_saida);
-        return `
+        let html = `
         <div class="rec-row" style="justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
           <span>
             <b>${Utils.escapeHtml(o.nome_lote)}</b>${o.quantidade_animais ? ' (' + o.quantidade_animais + ' animais)' : ''}<br/>
@@ -733,6 +736,12 @@ const Mapa = {
             <button type="button" class="btn btn-ghost" data-excluir-ocupacao="${o.id}" style="padding:4px 8px;color:var(--red-600);">🗑️ Excluir</button>
           </span>
         </div>`;
+        const anterior = ocupacoes[i + 1];
+        if (anterior && anterior.data_saida) {
+          const diasDescanso = Utils.diasEntre(anterior.data_saida, o.data_entrada);
+          html += `<div class="rec-row" style="justify-content:center;padding:6px 0;border-bottom:1px solid var(--border);"><span class="hint">🌱 Em descanso ${diasDescanso} dia(s)</span></div>`;
+        }
+        return html;
       }).join('') : '<div class="empty-state">Nenhuma movimentação registrada neste piquete.</div>';
 
       const box = UI.abrirInfo({ titulo: `Histórico — ${pasto.nome}`, html: linhas });
