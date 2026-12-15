@@ -189,9 +189,14 @@ const UI = {
     overlay.onmousedown = (e) => { mousedownNoFundo = (e.target === overlay); };
     overlay.onclick = (e) => { if (e.target === overlay && mousedownNoFundo) fecharCancelando(); };
 
+    // Trava contra clique duplo (dois toques rápidos, ou um toque que demora a registrar visualmente
+    // o fechamento do modal) — sem isso, onSalvar roda duas vezes e cria dois registros idênticos.
+    let jaSalvou = false;
     box.querySelector('#btnSalvarReg').addEventListener('click', () => {
+      if (jaSalvou) return;
       const form = box.querySelector('#dynForm');
       if (!form.checkValidity()) { form.reportValidity(); return; }
+      jaSalvou = true;
       const fd = new FormData(form);
       const out = {};
       schema.forEach(f => {
