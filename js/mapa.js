@@ -82,7 +82,17 @@ const Mapa = {
     });
 
     const fazenda = fazendas.find(f => f.id === this._fazendaAtual);
-    this._iniciarMapa(container, fazenda);
+    // O app re-renderiza essa tela sozinho a cada poucos minutos (sincronização automática) —
+    // sem isso, o mapa recriava do zero toda vez e voltava pro zoom/posição padrão, atrapalhando
+    // quem estava navegando nele. Só guarda a posição quando é a MESMA fazenda (trocar de fazenda
+    // continua enquadrando tudo, como antes).
+    const mapaAnterior = this._mapa;
+    let viewSalva = null;
+    if (mapaAnterior && this._fazendaDoMapaAtual === fazenda.id) {
+      viewSalva = { center: mapaAnterior.getCenter(), zoom: mapaAnterior.getZoom() };
+    }
+    if (mapaAnterior) mapaAnterior.remove();
+    this._iniciarMapa(container, fazenda, viewSalva);
     this._renderListaPastos(container, fazenda);
     this._ligarImportacaoKml(container, fazenda);
     container.querySelector('#btnNovaPastaMapa').addEventListener('click', () => this._abrirFormPasta(fazenda, null));
@@ -226,10 +236,11 @@ const Mapa = {
     return Api.list('talhoes').filter(t => t.fazenda === fazenda.nome);
   },
 
-  _iniciarMapa(container, fazenda) {
+  _iniciarMapa(container, fazenda, viewSalva) {
     const elMapa = container.querySelector('#mapaPropriedade');
     const mapa = L.map(elMapa);
     this._mapa = mapa;
+    this._fazendaDoMapaAtual = fazenda.id;
     this._modoDesenho = 'pasto';
 
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -301,10 +312,14 @@ const Mapa = {
       }
     });
 
-    const bounds = this._grupoFazenda.getBounds().isValid() ? this._grupoFazenda.getBounds()
-      : (this._grupoPastos.getBounds().isValid() ? this._grupoPastos.getBounds() : null);
-    if (bounds) mapa.fitBounds(bounds, { padding: [20, 20] });
-    else mapa.setView([-10, -50], 5); // sem nenhum polígono ainda — visão geral do Brasil
+    if (viewSalva) {
+      mapa.setView(viewSalva.center, viewSalva.zoom);
+    } else {
+      const bounds = this._grupoFazenda.getBounds().isValid() ? this._grupoFazenda.getBounds()
+        : (this._grupoPastos.getBounds().isValid() ? this._grupoPastos.getBounds() : null);
+      if (bounds) mapa.fitBounds(bounds, { padding: [20, 20] });
+      else mapa.setView([-10, -50], 5); // sem nenhum polígono ainda — visão geral do Brasil
+    }
 
     const controleDesenho = new L.Control.Draw({
       position: 'topright',
