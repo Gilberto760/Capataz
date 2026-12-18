@@ -271,6 +271,10 @@ const UI = {
       list.hidden = false;
     };
 
+    // Ao escolher um item, o 'input' disparado abaixo (pra avisar quem escuta esse campo) cairia
+    // no mesmo listener que reabre a lista — sem essa trava, a lista escolhida nunca fechava de
+    // verdade, ficando por cima do resto do formulário.
+    let selecionandoAgora = false;
     arrow.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!list.hidden) { list.hidden = true; return; }
@@ -278,7 +282,11 @@ const UI = {
     });
     input.addEventListener('focus', abrirCompleta);
     input.addEventListener('click', (e) => { e.stopPropagation(); if (list.hidden) abrirCompleta(); });
-    input.addEventListener('input', () => { desenharLista(input.value); list.hidden = false; });
+    input.addEventListener('input', () => {
+      if (selecionandoAgora) return;
+      desenharLista(input.value);
+      list.hidden = false;
+    });
     list.addEventListener('click', (e) => {
       const item = e.target.closest('.combo-item:not(.combo-empty)');
       if (!item) return;
@@ -286,7 +294,9 @@ const UI = {
       list.hidden = true;
       // Mesmo motivo do combo com busca (_initSelectCombo): setar .value por código não dispara
       // 'input' sozinho, e algo pode estar escutando esse campo pra reagir à escolha.
+      selecionandoAgora = true;
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      selecionandoAgora = false;
     });
     wrap.addEventListener('click', (e) => e.stopPropagation());
   },
